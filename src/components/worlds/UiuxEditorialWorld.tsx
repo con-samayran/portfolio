@@ -45,6 +45,13 @@ const LivingMatterScene = dynamic(
     ),
   { ssr: false }
 );
+const KineticMonolithScene = dynamic(
+  () =>
+    import('@/components/experiences/uiux/KineticMonolithScene').then(
+      (m) => m.KineticMonolithScene
+    ),
+  { ssr: false }
+);
 
 interface UiuxEditorialWorldProps {
   displayName: string;
@@ -164,6 +171,18 @@ export function UiuxEditorialWorld({
             displayName={displayName}
             headline={tabContent.headline}
             featuredProject={featuredProject}
+            onSelectProject={setActiveCaseStudy}
+          />
+        )}
+        {expId === 'kinetic-monolith' && (
+          <KineticMonolithScene
+            themeConfig={expCfg}
+            performanceMode={experienceStudio.performanceMode}
+            mobileQualityMode={experienceStudio.mobileQualityMode}
+            reducedMotion={reducedMotion}
+            displayName={displayName}
+            headline={tabContent.headline}
+            projects={projects}
             onSelectProject={setActiveCaseStudy}
           />
         )}

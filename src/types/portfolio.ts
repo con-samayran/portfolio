@@ -1,7 +1,11 @@
 export type PortfolioTab = 'uiux' | 'video';
 
 export type VideoExperienceId = 'particle-cinema' | 'cinematic-archive' | 'afterimage';
-export type UiuxExperienceId = 'digital-atelier' | 'spatial-museum' | 'living-matter';
+export type UiuxExperienceId =
+  | 'digital-atelier'
+  | 'spatial-museum'
+  | 'living-matter'
+  | 'kinetic-monolith';
 export type ExperienceId = VideoExperienceId | UiuxExperienceId;
 
 export interface ExperienceThemeConfig {

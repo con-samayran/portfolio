@@ -76,7 +76,7 @@ export function ExperienceStudioPanel({
           </h4>
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-3">
+        <div className={`grid gap-3 ${items.length === 4 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
           {items.map((item) => {
             const cfg = studio.experiences[item.id];
             const isActive = activeId === item.id;

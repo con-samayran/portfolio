@@ -87,6 +87,17 @@ export const UIUX_EXPERIENCES: ExperienceMeta[] = [
     interactions: ['Proximity Ripple', 'Drag Surface Stretch', 'Click Mitosis & Coalesce'],
     loadingLabel: 'Synthesizing fluid metallic surface',
   },
+  {
+    id: 'kinetic-monolith',
+    tab: 'uiux',
+    code: 'THEME 04',
+    name: 'Kinetic Monolith',
+    subtitle: '144-Pillar InstancedMesh Field',
+    description:
+      'Architectural field of 144 obsidian and brushed-titanium monoliths rendered in a single GPU draw call, rippling via raycasted harmonic waves and elevating featured case studies.',
+    interactions: ['Raycast Harmonic Field', 'Click Resonance Wave', 'Elevated Case Monoliths'],
+    loadingLabel: 'Calibrating instanced obsidian monolith array',
+  },
 ];
 
 export const DEFAULT_EXPERIENCE_THEME: ExperienceThemeConfig = {
@@ -114,6 +125,7 @@ export const DEFAULT_EXPERIENCE_STUDIO: ExperienceStudioConfig = {
     'digital-atelier': { ...DEFAULT_EXPERIENCE_THEME },
     'spatial-museum': { ...DEFAULT_EXPERIENCE_THEME },
     'living-matter': { ...DEFAULT_EXPERIENCE_THEME },
+    'kinetic-monolith': { ...DEFAULT_EXPERIENCE_THEME },
   },
 };
 

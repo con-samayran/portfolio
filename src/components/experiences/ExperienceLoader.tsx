@@ -104,6 +104,21 @@ export function ExperienceLoader({
               />
             )}
 
+            {experienceId === 'kinetic-monolith' && (
+              <motion.div
+                initial={{ opacity: 0, scaleY: 0.2 }}
+                animate={{ opacity: 1, scaleY: 1 }}
+                transition={{ duration: 0.5 }}
+                className="flex items-end gap-1.5"
+              >
+                <span className="h-6 w-2 bg-white/30" />
+                <span className="h-10 w-2 bg-white/70" />
+                <span className="h-14 w-2 bg-white" />
+                <span className="h-9 w-2 bg-white/60" />
+                <span className="h-5 w-2 bg-white/30" />
+              </motion.div>
+            )}
+
             <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-zinc-400">
               {meta.code} · {meta.name}
             </p>
