@@ -1,0 +1,621 @@
+import fs from 'fs/promises';
+import path from 'path';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import {
+  ActivityItem,
+  AnalyticsSummary,
+  Inquiry,
+  PortfolioBackup,
+  PortfolioTab,
+  Project,
+  ResumeConfig,
+  SiteSettings,
+} from '@/types/portfolio';
+import {
+  createEmpty7DayTraffic,
+  createSeedAnalytics,
+  SEED_PROJECTS,
+  SEED_RESUME,
+  SEED_SETTINGS,
+} from '@/lib/seed';
+import { normalizeViewTheme } from '@/lib/themes';
+
+function withNormalizedThemes(s: SiteSettings): SiteSettings {
+  return {
+    ...SEED_SETTINGS,
+    ...s,
+    customPresets: Array.isArray(s.customPresets) ? s.customPresets : [],
+    uiux: {
+      ...SEED_SETTINGS.uiux,
+      ...s.uiux,
+    },
+    video: {
+      ...SEED_SETTINGS.video,
+      ...s.video,
+    },
+    themes: {
+      uiux: normalizeViewTheme(s.themes?.uiux, 'uiux'),
+      video: normalizeViewTheme(s.themes?.video, 'video'),
+    },
+  };
+}
+
+interface LocalStoreData {
+  settings: SiteSettings;
+  projects: Project[];
+  resume: ResumeConfig;
+  analytics: AnalyticsSummary;
+  inquiries: Inquiry[];
+}
+
+const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_FILE = path.join(DATA_DIR, 'portfolio.json');
+const UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads');
+
+function isSupabaseConfigured(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  );
+}
+
+function getSupabaseAdmin(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!.trim();
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function getStorageBucket(): string {
+  return process.env.SUPABASE_STORAGE_BUCKET?.trim() || 'portfolio-media';
+}
+
+async function ensureLocalData(): Promise<LocalStoreData> {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  try {
+    const raw = await fs.readFile(DATA_FILE, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<LocalStoreData>;
+    return {
+      settings: parsed.settings || SEED_SETTINGS,
+      projects: Array.isArray(parsed.projects) ? parsed.projects : SEED_PROJECTS,
+      resume: parsed.resume || SEED_RESUME,
+      analytics: parsed.analytics || createSeedAnalytics(),
+      inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
+    };
+  } catch {
+    const initial: LocalStoreData = {
+      settings: SEED_SETTINGS,
+      projects: SEED_PROJECTS,
+      resume: SEED_RESUME,
+      analytics: createSeedAnalytics(),
+      inquiries: [],
+    };
+    await fs.writeFile(DATA_FILE, JSON.stringify(initial, null, 2), 'utf8');
+    return initial;
+  }
+}
+
+async function saveLocalData(data: LocalStoreData): Promise<void> {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+}
+
+// ============================================================================
+// Public Portfolio Bundle
+// ============================================================================
+
+export async function getPortfolioState(): Promise<{
+  settings: SiteSettings;
+  projects: Project[];
+  resume: ResumeConfig;
+}> {
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    const sorted = [...data.projects].sort((a, b) => a.sortOrder - b.sortOrder);
+    return { settings: withNormalizedThemes(data.settings), projects: sorted, resume: data.resume };
+  }
+
+  const sb = getSupabaseAdmin();
+
+  const [settingsRes, projectsRes, resumeRes] = await Promise.all([
+    sb.from('site_settings').select('data').eq('id', 'default').maybeSingle(),
+    sb.from('projects').select('*').order('sort_order', { ascending: true }),
+    sb.from('resume_config').select('*').eq('id', 'default').maybeSingle(),
+  ]);
+
+  let settings = (settingsRes.data?.data as SiteSettings | undefined) || null;
+  if (!settings) {
+    settings = SEED_SETTINGS;
+    await sb.from('site_settings').upsert({ id: 'default', data: settings });
+  }
+
+  let projects: Project[] = [];
+  if (projectsRes.data && projectsRes.data.length > 0) {
+    projects = projectsRes.data.map((row) => ({
+      id: row.id,
+      category: row.category,
+      title: row.title,
+      description: row.description,
+      toolTag: row.tool_tag,
+      clientYear: row.client_year,
+      mediaUrl: row.media_url || '',
+      mediaType: row.media_type || 'none',
+      externalUrl: row.external_url || '',
+      problem: row.problem || '',
+      process: row.process || '',
+      outcome: row.outcome || '',
+      metrics: row.metrics || '',
+      figmaUrl: row.figma_url || '',
+      aspectRatio: row.aspect_ratio || '16:9',
+      duration: row.duration || '',
+      role: row.role || '',
+      colorGradeNote: row.color_grade_note || '',
+      featured: Boolean(row.featured),
+      visible: Boolean(row.visible),
+      sortOrder: Number(row.sort_order ?? 0),
+      createdAt: row.created_at || new Date().toISOString(),
+    }));
+  } else {
+    projects = SEED_PROJECTS;
+    await sb.from('projects').upsert(
+      projects.map((p) => ({
+        id: p.id,
+        category: p.category,
+        title: p.title,
+        description: p.description,
+        tool_tag: p.toolTag,
+        client_year: p.clientYear,
+        media_url: p.mediaUrl,
+        media_type: p.mediaType,
+        external_url: p.externalUrl || '',
+        featured: p.featured,
+        visible: p.visible,
+        sort_order: p.sortOrder,
+        created_at: p.createdAt,
+      }))
+    );
+  }
+
+  const resume: ResumeConfig = resumeRes.data
+    ? {
+        fileName: resumeRes.data.file_name,
+        fileUrl: resumeRes.data.file_url,
+        fileType: resumeRes.data.file_type,
+        updatedAt: resumeRes.data.updated_at,
+      }
+    : SEED_RESUME;
+
+  if (!resumeRes.data) {
+    await sb.from('resume_config').upsert({
+      id: 'default',
+      file_name: resume.fileName,
+      file_url: resume.fileUrl,
+      file_type: resume.fileType,
+      updated_at: resume.updatedAt,
+    });
+  }
+
+  return { settings: withNormalizedThemes(settings), projects, resume };
+}
+
+// ============================================================================
+// Settings
+// ============================================================================
+
+export async function updateSiteSettings(settings: SiteSettings): Promise<SiteSettings> {
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    data.settings = settings;
+    await saveLocalData(data);
+    return settings;
+  }
+
+  const sb = getSupabaseAdmin();
+  const { error } = await sb
+    .from('site_settings')
+    .upsert({ id: 'default', data: settings, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  return settings;
+}
+
+// ============================================================================
+// Projects CRUD & Reorder
+// ============================================================================
+
+export async function upsertProject(project: Project): Promise<Project> {
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    const idx = data.projects.findIndex((p) => p.id === project.id);
+    if (idx >= 0) {
+      data.projects[idx] = project;
+    } else {
+      data.projects.push(project);
+    }
+    await saveLocalData(data);
+    return project;
+  }
+
+  const sb = getSupabaseAdmin();
+  const { error } = await sb.from('projects').upsert({
+    id: project.id,
+    category: project.category,
+    title: project.title,
+    description: project.description,
+    tool_tag: project.toolTag,
+    client_year: project.clientYear,
+    media_url: project.mediaUrl,
+    media_type: project.mediaType,
+    external_url: project.externalUrl || '',
+    problem: project.problem || '',
+    process: project.process || '',
+    outcome: project.outcome || '',
+    metrics: project.metrics || '',
+    figma_url: project.figmaUrl || '',
+    aspect_ratio: project.aspectRatio || '16:9',
+    duration: project.duration || '',
+    role: project.role || '',
+    color_grade_note: project.colorGradeNote || '',
+    featured: project.featured,
+    visible: project.visible,
+    sort_order: project.sortOrder,
+    created_at: project.createdAt,
+  });
+  if (error) throw new Error(error.message);
+  return project;
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    data.projects = data.projects.filter((p) => p.id !== id);
+    await saveLocalData(data);
+    return;
+  }
+
+  const sb = getSupabaseAdmin();
+  const { error } = await sb.from('projects').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function reorderProjects(orderedIds: string[]): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    const orderMap = new Map(orderedIds.map((id, i) => [id, i]));
+    data.projects = data.projects.map((p) =>
+      orderMap.has(p.id) ? { ...p, sortOrder: orderMap.get(p.id)! } : p
+    );
+    await saveLocalData(data);
+    return;
+  }
+
+  const sb = getSupabaseAdmin();
+  await Promise.all(
+    orderedIds.map((id, index) =>
+      sb.from('projects').update({ sort_order: index }).eq('id', id)
+    )
+  );
+}
+
+// ============================================================================
+// Resume
+// ============================================================================
+
+export async function updateResumeConfig(resume: ResumeConfig): Promise<ResumeConfig> {
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    data.resume = resume;
+    await saveLocalData(data);
+    return resume;
+  }
+
+  const sb = getSupabaseAdmin();
+  const { error } = await sb.from('resume_config').upsert({
+    id: 'default',
+    file_name: resume.fileName,
+    file_url: resume.fileUrl,
+    file_type: resume.fileType,
+    updated_at: resume.updatedAt,
+  });
+  if (error) throw new Error(error.message);
+  return resume;
+}
+
+// ============================================================================
+// Media Upload (Supabase Storage or Local ./public/uploads/)
+// ============================================================================
+
+export async function uploadMediaFile(
+  file: File,
+  folder: string
+): Promise<{ url: string; fileName: string }> {
+  const safeExt = path.extname(file.name).replace(/[^a-zA-Z0-9.]/g, '') || '';
+  const baseName = path
+    .basename(file.name, path.extname(file.name))
+    .replace(/[^a-zA-Z0-9-_]/g, '-')
+    .slice(0, 48);
+  const uniqueName = `${Date.now()}-${baseName || 'asset'}${safeExt}`;
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  if (!isSupabaseConfigured()) {
+    const targetDir = path.join(UPLOAD_DIR, folder);
+    await fs.mkdir(targetDir, { recursive: true });
+    await fs.writeFile(path.join(targetDir, uniqueName), buffer);
+    return {
+      url: `/uploads/${folder}/${uniqueName}`,
+      fileName: file.name,
+    };
+  }
+
+  const sb = getSupabaseAdmin();
+  const bucket = getStorageBucket();
+  const objectPath = `${folder}/${uniqueName}`;
+
+  const { error } = await sb.storage.from(bucket).upload(objectPath, buffer, {
+    contentType: file.type || 'application/octet-stream',
+    upsert: true,
+  });
+
+  if (error) {
+    throw new Error(`Storage upload failed: ${error.message}`);
+  }
+
+  const { data } = sb.storage.from(bucket).getPublicUrl(objectPath);
+  return {
+    url: data.publicUrl,
+    fileName: file.name,
+  };
+}
+
+// ============================================================================
+// Analytics & Inquiries
+// ============================================================================
+
+export async function recordAnalyticsEvent(
+  type: ActivityItem['type'],
+  detail: string,
+  tab?: PortfolioTab
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const todayIso = nowIso.slice(0, 10);
+
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    const a = data.analytics;
+
+    // Ensure 7-day rolling window
+    const rolling = createEmpty7DayTraffic();
+    const existingMap = new Map(a.dailyTraffic.map((d) => [d.date, d]));
+    a.dailyTraffic = rolling.map((d) => existingMap.get(d.date) || d);
+    const todayEntry = a.dailyTraffic[a.dailyTraffic.length - 1];
+
+    if (type === 'visit') {
+      a.totalVisits += 1;
+      if (todayEntry) todayEntry.visits += 1;
+    } else if (type === 'tab_switch') {
+      if (tab === 'uiux') {
+        a.uiuxSwitches += 1;
+        if (todayEntry) todayEntry.uiuxSwitches += 1;
+      } else if (tab === 'video') {
+        a.videoSwitches += 1;
+        if (todayEntry) todayEntry.videoSwitches += 1;
+      }
+    } else if (type === 'video_play') {
+      a.videoPlays += 1;
+    } else if (type === 'resume_download') {
+      a.resumeDownloads += 1;
+    } else if (type === 'inquiry') {
+      a.contactInquiries += 1;
+    }
+
+    a.recentActivity = [
+      {
+        id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        type,
+        detail,
+        createdAt: nowIso,
+      },
+      ...a.recentActivity,
+    ].slice(0, 40);
+
+    await saveLocalData(data);
+    return;
+  }
+
+  const sb = getSupabaseAdmin();
+  await sb.from('analytics_events').insert({
+    event_type: type,
+    tab: tab || null,
+    detail,
+    event_date: todayIso,
+    created_at: nowIso,
+  });
+}
+
+export async function getAnalyticsSummary(): Promise<{
+  analytics: AnalyticsSummary;
+  inquiries: Inquiry[];
+}> {
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    const rolling = createEmpty7DayTraffic();
+    const existingMap = new Map(data.analytics.dailyTraffic.map((d) => [d.date, d]));
+    return {
+      analytics: {
+        ...data.analytics,
+        dailyTraffic: rolling.map((d) => existingMap.get(d.date) || d),
+      },
+      inquiries: data.inquiries,
+    };
+  }
+
+  const sb = getSupabaseAdmin();
+  const [eventsRes, inquiriesRes] = await Promise.all([
+    sb.from('analytics_events').select('*').order('created_at', { ascending: false }).limit(2000),
+    sb.from('inquiries').select('*').order('created_at', { ascending: false }).limit(50),
+  ]);
+
+  const events = eventsRes.data || [];
+  const rolling = createEmpty7DayTraffic();
+  const dayMap = new Map(rolling.map((d) => [d.date, d]));
+
+  let totalVisits = 0;
+  let uiuxSwitches = 0;
+  let videoSwitches = 0;
+  let videoPlays = 0;
+  let resumeDownloads = 0;
+  let contactInquiries = 0;
+
+  for (const ev of events) {
+    const day = dayMap.get(ev.event_date);
+    if (ev.event_type === 'visit') {
+      totalVisits += 1;
+      if (day) day.visits += 1;
+    } else if (ev.event_type === 'tab_switch') {
+      if (ev.tab === 'uiux') {
+        uiuxSwitches += 1;
+        if (day) day.uiuxSwitches += 1;
+      } else if (ev.tab === 'video') {
+        videoSwitches += 1;
+        if (day) day.videoSwitches += 1;
+      }
+    } else if (ev.event_type === 'video_play') {
+      videoPlays += 1;
+    } else if (ev.event_type === 'resume_download') {
+      resumeDownloads += 1;
+    } else if (ev.event_type === 'inquiry') {
+      contactInquiries += 1;
+    }
+  }
+
+  const recentActivity: ActivityItem[] = events.slice(0, 40).map((ev) => ({
+    id: String(ev.id),
+    type: ev.event_type,
+    detail: ev.detail || ev.event_type,
+    createdAt: ev.created_at,
+  }));
+
+  const inquiries: Inquiry[] = (inquiriesRes.data || []).map((row) => ({
+    id: String(row.id),
+    name: row.name,
+    email: row.email,
+    discipline: row.discipline,
+    message: row.message,
+    createdAt: row.created_at,
+  }));
+
+  return {
+    analytics: {
+      totalVisits,
+      uiuxSwitches,
+      videoSwitches,
+      videoPlays,
+      resumeDownloads,
+      contactInquiries,
+      dailyTraffic: rolling,
+      recentActivity,
+    },
+    inquiries,
+  };
+}
+
+export async function resetAnalytics(): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    data.analytics = createSeedAnalytics();
+    await saveLocalData(data);
+    return;
+  }
+
+  const sb = getSupabaseAdmin();
+  await sb.from('analytics_events').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+}
+
+export async function createInquiry(
+  inquiry: Omit<Inquiry, 'id' | 'createdAt'>
+): Promise<Inquiry> {
+  const newInquiry: Inquiry = {
+    ...inquiry,
+    id: `inq-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    data.inquiries = [newInquiry, ...data.inquiries].slice(0, 100);
+    await saveLocalData(data);
+  } else {
+    const sb = getSupabaseAdmin();
+    await sb.from('inquiries').insert({
+      id: newInquiry.id,
+      name: newInquiry.name,
+      email: newInquiry.email,
+      discipline: newInquiry.discipline,
+      message: newInquiry.message,
+      created_at: newInquiry.createdAt,
+    });
+  }
+
+  await recordAnalyticsEvent(
+    'inquiry',
+    `New ${inquiry.discipline === 'uiux' ? 'UI/UX' : 'Video'} inquiry from ${inquiry.name}`,
+    inquiry.discipline
+  );
+
+  return newInquiry;
+}
+
+// ============================================================================
+// Backup Export / Import
+// ============================================================================
+
+export async function exportBackup(): Promise<PortfolioBackup> {
+  const { settings, projects, resume } = await getPortfolioState();
+  return {
+    version: '1.0.0',
+    exportedAt: new Date().toISOString(),
+    settings,
+    projects,
+    resume,
+  };
+}
+
+export async function importBackup(backup: PortfolioBackup): Promise<void> {
+  if (!backup.settings || !Array.isArray(backup.projects) || !backup.resume) {
+    throw new Error('Invalid backup file format.');
+  }
+
+  if (!isSupabaseConfigured()) {
+    const data = await ensureLocalData();
+    data.settings = backup.settings;
+    data.projects = backup.projects;
+    data.resume = backup.resume;
+    await saveLocalData(data);
+    return;
+  }
+
+  const sb = getSupabaseAdmin();
+  await updateSiteSettings(backup.settings);
+  await updateResumeConfig(backup.resume);
+  await sb.from('projects').delete().neq('id', '');
+  if (backup.projects.length > 0) {
+    await sb.from('projects').insert(
+      backup.projects.map((p, idx) => ({
+        id: p.id,
+        category: p.category,
+        title: p.title,
+        description: p.description,
+        tool_tag: p.toolTag,
+        client_year: p.clientYear,
+        media_url: p.mediaUrl,
+        media_type: p.mediaType,
+        external_url: p.externalUrl || '',
+        featured: p.featured,
+        visible: p.visible,
+        sort_order: p.sortOrder ?? idx,
+        created_at: p.createdAt || new Date().toISOString(),
+      }))
+    );
+  }
+}
