@@ -76,7 +76,35 @@ export function PortfolioApp({
 
   const tapCountRef = useRef(0);
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const logoTapCountRef = useRef(0);
+  const logoTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const visitLoggedRef = useRef(false);
+
+  // Persist & hydrate settings locally if Supabase isn't configured on serverless host
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem('samayran_settings_cache_v2');
+      if (cached) {
+        const parsed = JSON.parse(cached) as SiteSettings;
+        if (parsed?.themes) {
+          setSettings(parsed);
+          setActiveTab(parsed.defaultTab || 'uiux');
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const applyAndCacheSettings = useCallback((next: SiteSettings) => {
+    setSettings(next);
+    try {
+      localStorage.setItem('samayran_settings_cache_v2', JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   // Global Lenis Smooth Scroll synced with GSAP ScrollTrigger
   useEffect(() => {
@@ -152,7 +180,35 @@ export function PortfolioApp({
     }
     tapTimerRef.current = setTimeout(() => {
       tapCountRef.current = 0;
-    }, 2200);
+    }, 3000);
+  }
+
+  // Mobile-friendly secret trigger: 5 rapid taps OR 1.2s long-press on the top-left "S" logo
+  function handleLogoSecretTap() {
+    logoTapCountRef.current += 1;
+    if (logoTapTimerRef.current) clearTimeout(logoTapTimerRef.current);
+    if (logoTapCountRef.current >= 5) {
+      logoTapCountRef.current = 0;
+      setAdminOpen(true);
+      return;
+    }
+    logoTapTimerRef.current = setTimeout(() => {
+      logoTapCountRef.current = 0;
+    }, 3000);
+  }
+
+  function handleLogoPressStart() {
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    longPressTimerRef.current = setTimeout(() => {
+      setAdminOpen(true);
+    }, 1200);
+  }
+
+  function handleLogoPressEnd() {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
   }
 
   function switchTab(tab: PortfolioTab) {
@@ -345,14 +401,25 @@ export function PortfolioApp({
       {/* COMMON HEADER */}
       <header className="theme-nav sticky top-0 z-40">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <a href="#" className="flex items-center gap-2.5" data-cursor="HOME">
-            <div className="theme-well flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold tracking-tight">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleLogoSecretTap}
+              onTouchStart={handleLogoPressStart}
+              onTouchEnd={handleLogoPressEnd}
+              onMouseDown={handleLogoPressStart}
+              onMouseUp={handleLogoPressEnd}
+              onMouseLeave={handleLogoPressEnd}
+              aria-label="Samayran brand mark"
+              data-cursor="HOME"
+              className="theme-well flex h-9 w-9 select-none items-center justify-center rounded-lg text-xs font-bold tracking-tight"
+            >
               S
-            </div>
-            <span className="text-sm font-semibold tracking-tight">
+            </button>
+            <a href="#" className="text-sm font-semibold tracking-tight">
               {settings.displayName}
-            </span>
-          </a>
+            </a>
+          </div>
 
           <ModeSwitch mode={activeTab} onChange={switchTab} />
 
@@ -599,9 +666,9 @@ export function PortfolioApp({
               type="button"
               onClick={handleSecretDotClick}
               aria-label="Status indicator"
-              className="inline-flex h-4 w-4 items-center justify-center rounded-full focus:outline-none"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full focus:outline-none"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-zinc-700 transition-colors hover:bg-zinc-500" />
+              <span className="h-2 w-2 rounded-full bg-zinc-700 transition-colors hover:bg-zinc-500" />
             </button>
           </div>
           <div className="flex items-center gap-5">
@@ -709,7 +776,7 @@ export function PortfolioApp({
         settings={settings}
         projects={projects}
         resume={resume}
-        onSettingsApplied={setSettings}
+        onSettingsApplied={applyAndCacheSettings}
         onRefreshData={refreshData}
       />
     </div>

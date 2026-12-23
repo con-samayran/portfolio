@@ -382,7 +382,6 @@ export function AdminModal({
       if (res.ok) {
         const saved = (await res.json()) as SiteSettings;
         onSettingsApplied?.(saved);
-        await onRefreshData();
         flashStatus('Site settings saved live.');
       }
     } finally {
@@ -1454,6 +1453,7 @@ export function AdminModal({
                         };
                         setDraftSettings(updated);
                         onSettingsApplied?.(updated);
+                        saveSettings(undefined, updated);
                       }}
                       onSaveCustomPreset={(name, config) => {
                         const nextPreset = {
