@@ -51,6 +51,17 @@ export const VIDEO_EXPERIENCES: ExperienceMeta[] = [
     interactions: ['Optical Surface Warp', 'Click Shard Transformation', 'Project Lens Morph'],
     loadingLabel: 'Calibrating anamorphic optical glass',
   },
+  {
+    id: 'anamorphic-noir',
+    tab: 'video',
+    code: 'THEME 04',
+    name: 'Anamorphic Noir',
+    subtitle: '2.39:1 Cylindrical Glass & Flare',
+    description:
+      'Sequential anamorphic cinema glass elements inside a matte-black barrel with pointer focus racking and interactive horizontal light streaks.',
+    interactions: ['Focus Rack Parallax', 'Click Flare & Barrel Expand', 'Featured Cinema Play'],
+    loadingLabel: 'Aligning cylindrical cinema optics',
+  },
 ];
 
 export const UIUX_EXPERIENCES: ExperienceMeta[] = [
@@ -122,6 +133,7 @@ export const DEFAULT_EXPERIENCE_STUDIO: ExperienceStudioConfig = {
     'particle-cinema': { ...DEFAULT_EXPERIENCE_THEME },
     'cinematic-archive': { ...DEFAULT_EXPERIENCE_THEME },
     afterimage: { ...DEFAULT_EXPERIENCE_THEME },
+    'anamorphic-noir': { ...DEFAULT_EXPERIENCE_THEME },
     'digital-atelier': { ...DEFAULT_EXPERIENCE_THEME },
     'spatial-museum': { ...DEFAULT_EXPERIENCE_THEME },
     'living-matter': { ...DEFAULT_EXPERIENCE_THEME },

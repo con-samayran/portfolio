@@ -262,7 +262,7 @@ export function DigitalAtelierScene({
   );
 
   return (
-    <div className="relative h-[76vh] min-h-[560px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07070a]">
+    <div className="webgl-stage-dark relative h-[76vh] min-h-[560px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07070a]">
       <SceneHost
         setup={setup}
         renderQuality={themeConfig.renderQuality}

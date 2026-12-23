@@ -336,6 +336,7 @@ export function PortfolioApp({
     <div
       data-active-view={activeTab}
       data-theme={activeTheme.preset}
+      data-polarity={activeTheme.polarity || 'dark'}
       data-morphism={activeTheme.surfaceStyle}
       data-bento={String(isBento)}
       data-font={activeTheme.font}

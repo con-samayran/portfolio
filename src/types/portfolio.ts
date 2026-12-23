@@ -1,6 +1,10 @@
 export type PortfolioTab = 'uiux' | 'video';
 
-export type VideoExperienceId = 'particle-cinema' | 'cinematic-archive' | 'afterimage';
+export type VideoExperienceId =
+  | 'particle-cinema'
+  | 'cinematic-archive'
+  | 'afterimage'
+  | 'anamorphic-noir';
 export type UiuxExperienceId =
   | 'digital-atelier'
   | 'spatial-museum'
@@ -29,16 +33,37 @@ export interface ExperienceStudioConfig {
   experiences: Record<ExperienceId, ExperienceThemeConfig>;
 }
 
+export type ThemePolarity = 'dark' | 'light';
+export type ThemeCategory =
+  | 'dark-studio'
+  | 'light-paper'
+  | 'cinema-film'
+  | 'experimental-future';
+
 export type ThemePresetId =
   | 'master-editorial'
   | 'oled-minimal'
+  | 'obsidian-gold'
+  | 'midnight-cobalt'
+  | 'forest-slate'
+  | 'swiss-light'
+  | 'alabaster-atelier'
+  | 'warm-linen'
+  | 'clay-light'
+  | 'neu-light'
+  | 'sage-gallery'
+  | 'kodak'
+  | 'anamorphic-noir'
+  | 'cinema-crimson'
+  | 'tungsten-amber'
+  | 'silver-halide'
+  | 'retro-crt'
   | 'glassmorphism'
   | 'liquid-glass'
+  | 'aurora-borealis'
   | 'neumorphism'
-  | 'kodak'
   | 'neo-brutalism'
   | 'cyberpunk'
-  | 'retro-crt'
   | 'y2k-chrome'
   | 'synthwave'
   | 'swiss-editorial'
@@ -71,6 +96,7 @@ export type CornerRadius = '0px' | '14px' | '28px';
 
 export interface ViewThemeConfig {
   preset: ThemePresetId;
+  polarity?: ThemePolarity;
   surfaceStyle: SurfaceStyleId;
   bentoLayout: boolean;
   accent: string;

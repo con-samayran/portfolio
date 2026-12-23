@@ -7,9 +7,11 @@ import {
   ChevronUp,
   Layers,
   LayoutGrid,
+  Moon,
   RotateCcw,
   Sliders,
   Sparkles,
+  Sun,
   Trash2,
 } from 'lucide-react';
 import {
@@ -18,6 +20,8 @@ import {
   MotionSpeed,
   PortfolioTab,
   SurfaceStyleId,
+  ThemeCategory,
+  ThemePolarity,
   ViewThemeConfig,
 } from '@/types/portfolio';
 import {
@@ -26,6 +30,7 @@ import {
   getPresetDefault,
   MORPHISM_STYLES,
   normalizeViewTheme,
+  THEME_CATEGORIES,
   THEME_PRESETS,
 } from '@/lib/themes';
 
@@ -138,7 +143,9 @@ export function ThemePanelEditor({
   onSaveCustomPreset,
   onDeleteCustomPreset,
 }: ThemePanelEditorProps) {
-  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(true);
+  const [polarityFilter, setPolarityFilter] = useState<'all' | ThemePolarity>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | ThemeCategory>('all');
   const [fineTuneOpen, setFineTuneOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [presetNameInput, setPresetNameInput] = useState('');
@@ -160,6 +167,11 @@ export function ThemePanelEditor({
 
   const current = normalizeViewTheme(theme, tabKey);
   const tabCustomPresets = customPresets.filter((p) => p.tab === tabKey);
+  const filteredPresets = THEME_PRESETS.filter((p) => {
+    if (polarityFilter !== 'all' && p.polarity !== polarityFilter) return false;
+    if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
+    return true;
+  });
 
   async function handleGenerateAiTheme() {
     if (!geminiKey.trim() || !aiPrompt.trim()) {
@@ -333,14 +345,16 @@ export function ThemePanelEditor({
         </label>
       </div>
 
-      {/* Collapsible Master & Color Theme Presets */}
+      {/* Organized Light/Dark & Categorized Theme Presets (27 Curated Themes) */}
       <div className="border-t border-white/10 pt-3">
         <button
           type="button"
           onClick={() => setPresetsOpen(!presetsOpen)}
-          className="flex w-full items-center justify-between text-xs font-medium text-zinc-300 hover:text-white"
+          className="flex w-full items-center justify-between text-xs font-medium text-zinc-200 hover:text-white"
         >
-          <span>Full Theme Presets (Master Template + 12)</span>
+          <span>
+            Theme Library ({THEME_PRESETS.length} Curated · Dark &amp; Light)
+          </span>
           {presetsOpen ? (
             <ChevronUp className="h-4 w-4 text-zinc-500" />
           ) : (
@@ -349,35 +363,110 @@ export function ThemePanelEditor({
         </button>
 
         {presetsOpen && (
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {THEME_PRESETS.map((preset) => {
-              const active = current.preset === preset.id;
-              return (
+          <div className="mt-3 space-y-3">
+            {/* Polarity Filter: All / Dark / Light */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: `All (${THEME_PRESETS.length})` },
+                  { id: 'dark', label: 'Dark', icon: Moon },
+                  { id: 'light', label: 'Light', icon: Sun },
+                ] as const
+              ).map((pol) => {
+                const active = polarityFilter === pol.id;
+                const Icon = 'icon' in pol ? pol.icon : null;
+                return (
+                  <button
+                    key={pol.id}
+                    type="button"
+                    onClick={() => setPolarityFilter(pol.id)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-medium transition ${
+                      active
+                        ? 'border-white bg-white text-black'
+                        : 'border-white/10 bg-black/50 text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    {Icon && <Icon className="h-3 w-3" />}
+                    {pol.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Category Tabs */}
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('all')}
+                className={`rounded-lg border px-2 py-1 text-[10px] ${
+                  categoryFilter === 'all'
+                    ? 'border-white/40 bg-white/10 text-white'
+                    : 'border-white/10 text-zinc-500 hover:text-zinc-300'
+                }`}
+              >
+                All Categories
+              </button>
+              {THEME_CATEGORIES.map((cat) => (
                 <button
-                  key={preset.id}
+                  key={cat.id}
                   type="button"
-                  onClick={() => onChange(getPresetDefault(preset.id))}
-                  className={`tactile-btn flex flex-col items-start rounded-xl border p-2 text-left transition ${
-                    active
-                      ? 'border-white bg-white/10'
-                      : 'border-white/10 bg-black/60 hover:border-white/25'
+                  onClick={() => setCategoryFilter(cat.id)}
+                  className={`rounded-lg border px-2 py-1 text-[10px] ${
+                    categoryFilter === cat.id
+                      ? 'border-white/40 bg-white/10 text-white'
+                      : 'border-white/10 text-zinc-500 hover:text-zinc-300'
                   }`}
                 >
-                  <div className="mb-1 flex items-center gap-1">
-                    {preset.swatches.map((hex, i) => (
-                      <span
-                        key={i}
-                        className="h-2 w-2 rounded-full border border-white/20"
-                        style={{ backgroundColor: hex }}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-[11px] font-semibold text-white">
-                    {preset.name}
-                  </span>
+                  {cat.label}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+
+            {/* Filtered Swatch Grid */}
+            <div className="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+              {filteredPresets.map((preset) => {
+                const active = current.preset === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onChange(getPresetDefault(preset.id))}
+                    className={`tactile-btn flex flex-col items-start rounded-xl border p-2.5 text-left transition ${
+                      active
+                        ? 'border-white bg-white/10 shadow-[0_0_0_1px_rgba(255,255,255,0.4)]'
+                        : 'border-white/10 bg-black/60 hover:border-white/25'
+                    }`}
+                  >
+                    <div className="mb-1.5 flex w-full items-center justify-between gap-1">
+                      <div className="flex items-center gap-1">
+                        {preset.swatches.map((hex, i) => (
+                          <span
+                            key={i}
+                            className="h-2.5 w-2.5 rounded-full border border-white/20"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[8px] uppercase ${
+                          preset.polarity === 'light'
+                            ? 'bg-zinc-200 text-black'
+                            : 'bg-zinc-800 text-zinc-300'
+                        }`}
+                      >
+                        {preset.polarity}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold leading-tight text-white">
+                      {preset.name}
+                    </span>
+                    <span className="mt-0.5 text-[10px] leading-tight text-zinc-500">
+                      {preset.tagline}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>

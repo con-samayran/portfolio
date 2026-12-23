@@ -153,7 +153,7 @@ export function LivingMatterScene({
   );
 
   return (
-    <div className="relative h-[76vh] min-h-[560px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#060609]">
+    <div className="webgl-stage-dark relative h-[76vh] min-h-[560px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#060609]">
       <SceneHost
         setup={setup}
         renderQuality={themeConfig.renderQuality}

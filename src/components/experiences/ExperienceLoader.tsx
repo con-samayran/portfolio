@@ -73,6 +73,15 @@ export function ExperienceLoader({
               />
             )}
 
+            {experienceId === 'anamorphic-noir' && (
+              <motion.div
+                initial={{ scaleX: 0.1, opacity: 0 }}
+                animate={{ scaleX: 1, opacity: 1 }}
+                transition={{ duration: 0.5 }}
+                className="h-0.5 w-56 bg-sky-200/80 shadow-[0_0_18px_#a8d8ff]"
+              />
+            )}
+
             {experienceId === 'digital-atelier' && (
               <motion.div
                 initial={{ rotate: -6, opacity: 0 }}

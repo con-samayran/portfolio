@@ -38,6 +38,13 @@ const AfterimageScene = dynamic(
     ),
   { ssr: false }
 );
+const AnamorphicNoirScene = dynamic(
+  () =>
+    import('@/components/experiences/video/AnamorphicNoirScene').then(
+      (m) => m.AnamorphicNoirScene
+    ),
+  { ssr: false }
+);
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -192,6 +199,21 @@ export function VideoCinematicWorld({
       )}
       {expId === 'afterimage' && (
         <AfterimageScene
+          themeConfig={expCfg}
+          performanceMode={experienceStudio.performanceMode}
+          mobileQualityMode={experienceStudio.mobileQualityMode}
+          reducedMotion={reducedMotion}
+          displayName={displayName}
+          headline={tabContent.headline}
+          featuredProject={featuredProject}
+          onSelectProject={(proj) => {
+            onSelectLightbox(proj);
+            onVideoPlay(proj);
+          }}
+        />
+      )}
+      {expId === 'anamorphic-noir' && (
+        <AnamorphicNoirScene
           themeConfig={expCfg}
           performanceMode={experienceStudio.performanceMode}
           mobileQualityMode={experienceStudio.mobileQualityMode}

@@ -265,7 +265,7 @@ export function CinematicArchiveScene({
   );
 
   return (
-    <div className="relative h-[78vh] min-h-[580px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#050507]">
+    <div className="webgl-stage-dark relative h-[78vh] min-h-[580px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#050507]">
       <SceneHost
         setup={setup}
         renderQuality={themeConfig.renderQuality}
