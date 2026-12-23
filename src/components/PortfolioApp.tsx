@@ -13,14 +13,19 @@ import {
   Mail,
   Send,
   Sparkles,
+  Volume2,
+  VolumeX,
   X,
   Youtube,
 } from 'lucide-react';
 import {
+  ExperienceId,
   PortfolioTab,
   Project,
   ResumeConfig,
   SiteSettings,
+  UiuxExperienceId,
+  VideoExperienceId,
 } from '@/types/portfolio';
 import { MediaRenderer } from '@/components/MediaRenderer';
 import { AdminModal } from '@/components/AdminModal';
@@ -28,9 +33,12 @@ import { CustomCursor } from '@/components/motion/CustomCursor';
 import { NoiseOverlay } from '@/components/motion/NoiseOverlay';
 import { Reveal } from '@/components/motion/Reveal';
 import { ModeSwitch } from '@/components/motion/ModeSwitch';
+import { ExperienceLoader } from '@/components/experiences/ExperienceLoader';
 import { UiuxEditorialWorld } from '@/components/worlds/UiuxEditorialWorld';
 import { VideoCinematicWorld } from '@/components/worlds/VideoCinematicWorld';
 import { normalizeViewTheme } from '@/lib/themes';
+import { DEFAULT_EXPERIENCE_STUDIO } from '@/lib/experiences';
+import { soundEngine } from '@/lib/audio/soundEngine';
 import { getEmbedUrl } from '@/lib/media';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -59,6 +67,15 @@ export function PortfolioApp({
   const [lightboxProject, setLightboxProject] = useState<Project | null>(null);
   const [figmaEmbedUrl, setFigmaEmbedUrl] = useState<string | null>(null);
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number }>({ x: -999, y: -999 });
+
+  // Sound control (always OFF by default until user clicks toggle)
+  const [soundOn, setSoundOn] = useState(false);
+
+  // Non-destructive Experience Preview from Admin Studio
+  const [previewExp, setPreviewExp] = useState<{
+    tab: PortfolioTab;
+    id: ExperienceId;
+  } | null>(null);
 
   // Contact form
   const [inquiryName, setInquiryName] = useState('');
@@ -265,6 +282,37 @@ export function PortfolioApp({
   const tabContent = settings[activeTab];
   const activeTheme = normalizeViewTheme(settings.themes?.[activeTab], activeTab);
   const isBento = activeTheme.bentoLayout || activeTheme.surfaceStyle === 'bento';
+  const studio = settings.experienceStudio || DEFAULT_EXPERIENCE_STUDIO;
+
+  const activeExperienceId: ExperienceId =
+    previewExp && previewExp.tab === activeTab
+      ? previewExp.id
+      : activeTab === 'uiux'
+      ? studio.activeUiuxExperience
+      : studio.activeVideoExperience;
+
+  const activeExpCfg = studio.experiences[activeExperienceId];
+  const isReducedMotion =
+    studio.reducedMotionOverride === 'force-reduced' ||
+    activeExpCfg.reducedMotionBehavior === 'off';
+
+  // Sync SoundEngine mode & video playback ducking
+  useEffect(() => {
+    soundEngine.setEnabled(
+      soundOn && activeExpCfg.soundEnabled,
+      activeTab
+    );
+  }, [soundOn, activeExpCfg.soundEnabled, activeTab]);
+
+  useEffect(() => {
+    soundEngine.setDuckForVideo(Boolean(lightboxProject));
+  }, [lightboxProject]);
+
+  function toggleSound() {
+    const next = !soundOn;
+    setSoundOn(next);
+    soundEngine.setEnabled(next && activeExpCfg.soundEnabled, activeTab);
+  }
 
   const visibleProjects = [...projects]
     .filter((p) => p.category === activeTab && p.visible)
@@ -303,8 +351,19 @@ export function PortfolioApp({
       }`}
     >
       <CustomCursor
-        enabled={activeTheme.customCursor && !adminOpen && !lightboxProject}
+        enabled={
+          studio.cursorEffectsEnabled &&
+          activeTheme.customCursor &&
+          !adminOpen &&
+          !lightboxProject
+        }
         morphism={activeTheme.surfaceStyle}
+      />
+      <ExperienceLoader
+        experienceId={activeExperienceId}
+        enabled={studio.loadingSequenceEnabled}
+        reducedMotion={isReducedMotion}
+        accent={activeTheme.accent}
       />
       <NoiseOverlay
         grainEnabled={activeTheme.grainEnabled}
@@ -407,40 +466,89 @@ export function PortfolioApp({
 
           <ModeSwitch mode={activeTab} onChange={switchTab} />
 
-          <div className="hidden items-center gap-5 text-xs font-medium text-zinc-400 md:flex">
-            <a href="#work" className="transition hover:text-white" data-cursor="WORK">
-              Work
-            </a>
-            <a href="#about" className="transition hover:text-white" data-cursor="ABOUT">
-              About
-            </a>
-            <a
-              href="#contact"
-              data-cursor="HIRE"
-              className="theme-btn-secondary tactile-btn rounded-full px-4 py-1.5 text-white hover:opacity-90"
+          <div className="flex items-center gap-4 text-xs font-medium text-zinc-400">
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label={soundOn ? 'Mute ambient sound' : 'Enable ambient sound'}
+              data-cursor={soundOn ? 'MUTE' : 'SOUND'}
+              className="theme-btn-secondary tactile-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] text-white"
             >
-              Contact
-            </a>
+              {soundOn ? (
+                <Volume2 className="h-3.5 w-3.5" style={{ color: activeTheme.accent }} />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
+              )}
+              <span className="hidden sm:inline">{soundOn ? 'Sound On' : 'Muted'}</span>
+            </button>
+
+            <div className="hidden items-center gap-5 md:flex">
+              <a href="#work" className="transition hover:text-white" data-cursor="WORK">
+                Work
+              </a>
+              <a href="#about" className="transition hover:text-white" data-cursor="ABOUT">
+                About
+              </a>
+              <a
+                href="#contact"
+                data-cursor="HIRE"
+                className="theme-btn-secondary tactile-btn rounded-full px-4 py-1.5 text-white hover:opacity-90"
+              >
+                Contact
+              </a>
+            </div>
           </div>
         </div>
       </header>
 
+      {/* NON-DESTRUCTIVE EXPERIENCE PREVIEW BANNER */}
+      {previewExp && (
+        <div className="relative z-40 mx-auto mt-3 flex max-w-6xl items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-xs text-amber-200">
+          <span className="font-mono text-[11px]">
+            PREVIEWING EXPERIENCE: <strong>{previewExp.id}</strong> (Saved site settings untouched)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPreviewExp(null)}
+              className="rounded-lg border border-white/20 bg-black/50 px-2.5 py-1 text-[11px] text-white"
+            >
+              Exit Preview
+            </button>
+          </div>
+        </div>
+      )}
+
       <main className="relative z-10 mx-auto max-w-6xl px-4 pb-24 pt-10 sm:px-6 sm:pt-14">
         {activeTab === 'uiux' ? (
           <UiuxEditorialWorld
+            displayName={settings.displayName}
             tabContent={tabContent}
             projects={visibleProjects}
             resume={resume}
             activeTheme={activeTheme}
+            experienceStudio={studio}
+            activeExperienceOverride={
+              previewExp?.tab === 'uiux'
+                ? (previewExp.id as UiuxExperienceId)
+                : undefined
+            }
             isBento={isBento}
             onResumeDownload={handleResumeDownload}
             onOpenFigma={setFigmaEmbedUrl}
           />
         ) : (
           <VideoCinematicWorld
+            displayName={settings.displayName}
             tabContent={tabContent}
             projects={visibleProjects}
             activeTheme={activeTheme}
+            experienceStudio={studio}
+            activeExperienceOverride={
+              previewExp?.tab === 'video'
+                ? (previewExp.id as VideoExperienceId)
+                : undefined
+            }
             onSelectLightbox={setLightboxProject}
             onVideoPlay={handleVideoPlay}
           />
@@ -761,6 +869,10 @@ export function PortfolioApp({
         projects={projects}
         resume={resume}
         onSettingsApplied={applySettings}
+        onPreviewExperience={(tab, id) => {
+          setActiveTab(tab);
+          setPreviewExp({ tab, id });
+        }}
         onRefreshData={refreshData}
       />
     </div>

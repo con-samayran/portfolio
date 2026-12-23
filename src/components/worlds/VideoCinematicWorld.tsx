@@ -1,21 +1,53 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion, useScroll, useTransform } from 'framer-motion';
-import { Film, Play, SlidersHorizontal } from 'lucide-react';
-import { Project, TabContent, ViewThemeConfig } from '@/types/portfolio';
+import { Play, SlidersHorizontal } from 'lucide-react';
+import {
+  ExperienceStudioConfig,
+  Project,
+  TabContent,
+  VideoExperienceId,
+  ViewThemeConfig,
+} from '@/types/portfolio';
 import { MediaRenderer } from '@/components/MediaRenderer';
-import { Visual2D } from '@/components/motion/Visual2D';
 import { Reveal } from '@/components/motion/Reveal';
+import { DEFAULT_EXPERIENCE_STUDIO } from '@/lib/experiences';
+
+const ParticleCinemaScene = dynamic(
+  () =>
+    import('@/components/experiences/video/ParticleCinemaScene').then(
+      (m) => m.ParticleCinemaScene
+    ),
+  { ssr: false }
+);
+const CinematicArchiveScene = dynamic(
+  () =>
+    import('@/components/experiences/video/CinematicArchiveScene').then(
+      (m) => m.CinematicArchiveScene
+    ),
+  { ssr: false }
+);
+const AfterimageScene = dynamic(
+  () =>
+    import('@/components/experiences/video/AfterimageScene').then(
+      (m) => m.AfterimageScene
+    ),
+  { ssr: false }
+);
 
 gsap.registerPlugin(ScrollTrigger);
 
 interface VideoCinematicWorldProps {
+  displayName: string;
   tabContent: TabContent;
   projects: Project[];
   activeTheme: ViewThemeConfig;
+  experienceStudio?: ExperienceStudioConfig;
+  activeExperienceOverride?: VideoExperienceId;
   onSelectLightbox: (project: Project) => void;
   onVideoPlay: (project: Project) => void;
 }
@@ -32,9 +64,12 @@ function formatTimecode(progress: number): string {
 }
 
 export function VideoCinematicWorld({
+  displayName,
   tabContent,
   projects,
   activeTheme,
+  experienceStudio = DEFAULT_EXPERIENCE_STUDIO,
+  activeExperienceOverride,
   onSelectLightbox,
   onVideoPlay,
 }: VideoCinematicWorldProps) {
@@ -42,7 +77,13 @@ export function VideoCinematicWorld({
   const [gradeSplit, setGradeSplit] = useState(55);
   const [timecode, setTimecode] = useState('00:00:00:00');
 
-  const heroRef = useRef<HTMLDivElement>(null);
+  const expId = activeExperienceOverride || experienceStudio.activeVideoExperience;
+  const expCfg = experienceStudio.experiences[expId];
+  const reducedMotion =
+    experienceStudio.reducedMotionOverride === 'force-reduced' ||
+    expCfg.reducedMotionBehavior === 'off';
+  const featuredProject = projects.find((p) => p.featured) || projects[0] || null;
+
   const filmstripSectionRef = useRef<HTMLDivElement>(null);
   const filmstripTrackRef = useRef<HTMLDivElement>(null);
 
@@ -50,7 +91,6 @@ export function VideoCinematicWorld({
   // 2.39:1 Letterbox bars smoothly open as user scrolls past the opening sequence
   const topBarY = useTransform(scrollYProgress, [0, 0.16], ['0%', '-100%']);
   const bottomBarY = useTransform(scrollYProgress, [0, 0.16], ['0%', '100%']);
-  const heroParallaxY = useTransform(scrollYProgress, [0, 0.3], ['0%', '14%']);
 
   const filteredProjects =
     videoFilter !== 'all'
@@ -120,79 +160,51 @@ export function VideoCinematicWorld({
         <span>REC · {timecode}</span>
       </div>
 
-      {/* OPENING SEQUENCE: FULL-BLEED CINEMATIC HERO WITH PARALLAX */}
-      <section
-        ref={heroRef}
-        className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-black/60 p-6 sm:p-12"
-      >
-        {/* Subtle Parallax Reel Background */}
-        <motion.div
-          style={{ y: heroParallaxY }}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-25"
-        >
-          {tabContent.showreelUrl ? (
-            <video
-              src={tabContent.showreelUrl}
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div
-              className="h-full w-full"
-              style={{
-                background: `radial-gradient(circle at 75% 30%, ${activeTheme.accent}35, transparent 60%)`,
-              }}
-            />
-          )}
-        </motion.div>
-
-        <div className="relative z-10 grid items-center gap-10 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-7">
-            <div className="theme-well inline-flex items-center gap-2.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-300">
-              <Film className="h-3.5 w-3.5" style={{ color: activeTheme.accent }} />
-              {tabContent.availabilityBadge}
-            </div>
-
-            <h1
-              className="text-4xl font-extrabold uppercase leading-[0.95] tracking-tight sm:text-6xl"
-              style={{ fontFamily: 'var(--font-oswald), var(--font-syne), sans-serif' }}
-            >
-              {tabContent.headline}
-            </h1>
-
-            <p className="max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-              {tabContent.bio}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <a
-                href="#work"
-                data-cursor="PLAY"
-                style={{ backgroundColor: activeTheme.accent }}
-                className="tactile-btn inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-semibold text-black hover:opacity-90 sm:text-sm"
-              >
-                <Play className="h-3.5 w-3.5 fill-black" />
-                Enter Filmstrip Reel
-              </a>
-              <a
-                href="#contact"
-                data-cursor="BOOK"
-                className="theme-btn-secondary tactile-btn inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-medium text-white hover:opacity-90 sm:text-sm"
-              >
-                Book a Project
-              </a>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5">
-            <Visual2D mode="video" accent={activeTheme.accent} />
-          </div>
-        </div>
-      </section>
+      {/* OPENING SEQUENCE: LAZY-LOADED 3D CINEMATIC UNIVERSE */}
+      {expId === 'particle-cinema' && (
+        <ParticleCinemaScene
+          themeConfig={expCfg}
+          performanceMode={experienceStudio.performanceMode}
+          mobileQualityMode={experienceStudio.mobileQualityMode}
+          reducedMotion={reducedMotion}
+          displayName={displayName}
+          headline={tabContent.headline}
+          bio={tabContent.bio}
+          onExploreClick={() => {
+            document.getElementById('work')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        />
+      )}
+      {expId === 'cinematic-archive' && (
+        <CinematicArchiveScene
+          themeConfig={expCfg}
+          performanceMode={experienceStudio.performanceMode}
+          mobileQualityMode={experienceStudio.mobileQualityMode}
+          reducedMotion={reducedMotion}
+          displayName={displayName}
+          headline={tabContent.headline}
+          projects={projects}
+          onSelectProject={(proj) => {
+            onSelectLightbox(proj);
+            onVideoPlay(proj);
+          }}
+        />
+      )}
+      {expId === 'afterimage' && (
+        <AfterimageScene
+          themeConfig={expCfg}
+          performanceMode={experienceStudio.performanceMode}
+          mobileQualityMode={experienceStudio.mobileQualityMode}
+          reducedMotion={reducedMotion}
+          displayName={displayName}
+          headline={tabContent.headline}
+          featuredProject={featuredProject}
+          onSelectProject={(proj) => {
+            onSelectLightbox(proj);
+            onVideoPlay(proj);
+          }}
+        />
+      )}
 
       {/* KINETIC MARQUEE */}
       <div className="theme-well overflow-hidden rounded-full py-2.5">

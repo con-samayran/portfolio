@@ -6,6 +6,7 @@ import {
   SiteSettings,
 } from '@/types/portfolio';
 import { getPresetDefault } from '@/lib/themes';
+import { DEFAULT_EXPERIENCE_STUDIO } from '@/lib/experiences';
 
 export const SEED_SETTINGS: SiteSettings = {
   displayName: 'Samayran',
@@ -29,6 +30,7 @@ export const SEED_SETTINGS: SiteSettings = {
       filmStrip: true,
     },
   },
+  experienceStudio: DEFAULT_EXPERIENCE_STUDIO,
   customPresets: [],
   uiux: {
     headline: 'Designing pure OLED interfaces & tactile digital products.',

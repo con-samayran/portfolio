@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight,
@@ -12,20 +13,47 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ExperienceStudioConfig,
   Project,
   ResumeConfig,
   TabContent,
+  UiuxExperienceId,
   ViewThemeConfig,
 } from '@/types/portfolio';
 import { MediaRenderer } from '@/components/MediaRenderer';
-import { Visual2D } from '@/components/motion/Visual2D';
 import { MagneticButton } from '@/components/motion/MagneticButton';
+import { DEFAULT_EXPERIENCE_STUDIO } from '@/lib/experiences';
+
+const DigitalAtelierScene = dynamic(
+  () =>
+    import('@/components/experiences/uiux/DigitalAtelierScene').then(
+      (m) => m.DigitalAtelierScene
+    ),
+  { ssr: false }
+);
+const SpatialMuseumScene = dynamic(
+  () =>
+    import('@/components/experiences/uiux/SpatialMuseumScene').then(
+      (m) => m.SpatialMuseumScene
+    ),
+  { ssr: false }
+);
+const LivingMatterScene = dynamic(
+  () =>
+    import('@/components/experiences/uiux/LivingMatterScene').then(
+      (m) => m.LivingMatterScene
+    ),
+  { ssr: false }
+);
 
 interface UiuxEditorialWorldProps {
+  displayName: string;
   tabContent: TabContent;
   projects: Project[];
   resume: ResumeConfig;
   activeTheme: ViewThemeConfig;
+  experienceStudio?: ExperienceStudioConfig;
+  activeExperienceOverride?: UiuxExperienceId;
   isBento: boolean;
   onResumeDownload: () => void;
   onOpenFigma: (url: string) => void;
@@ -79,26 +107,68 @@ function SpotlightBentoCard({
 }
 
 export function UiuxEditorialWorld({
+  displayName,
   tabContent,
   projects,
   resume,
   activeTheme,
+  experienceStudio = DEFAULT_EXPERIENCE_STUDIO,
+  activeExperienceOverride,
   isBento,
   onResumeDownload,
   onOpenFigma,
 }: UiuxEditorialWorldProps) {
   const [activeCaseStudy, setActiveCaseStudy] = useState<Project | null>(null);
+  const expId = activeExperienceOverride || experienceStudio.activeUiuxExperience;
+  const expCfg = experienceStudio.experiences[expId];
+  const reducedMotion =
+    experienceStudio.reducedMotionOverride === 'force-reduced' ||
+    expCfg.reducedMotionBehavior === 'off';
+  const featuredProject = projects.find((p) => p.featured) || projects[0] || null;
 
   return (
     <div className="space-y-28">
-      {/* HERO: Swiss-Editorial Precision + Magnetic Buttons */}
-      <section className="grid items-center gap-12 pt-4 lg:grid-cols-12">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-          className="space-y-7 lg:col-span-7"
-        >
+      {/* IMMERSIVE 3D UI/UX EXPERIENCE STAGE (Lazy-loaded per active theme only) */}
+      <section className="space-y-5">
+        {expId === 'digital-atelier' && (
+          <DigitalAtelierScene
+            themeConfig={expCfg}
+            performanceMode={experienceStudio.performanceMode}
+            mobileQualityMode={experienceStudio.mobileQualityMode}
+            reducedMotion={reducedMotion}
+            displayName={displayName}
+            headline={tabContent.headline}
+            bio={tabContent.bio}
+            projects={projects}
+            onSelectProject={setActiveCaseStudy}
+          />
+        )}
+        {expId === 'spatial-museum' && (
+          <SpatialMuseumScene
+            themeConfig={expCfg}
+            performanceMode={experienceStudio.performanceMode}
+            mobileQualityMode={experienceStudio.mobileQualityMode}
+            reducedMotion={reducedMotion}
+            displayName={displayName}
+            headline={tabContent.headline}
+            projects={projects}
+            onSelectProject={setActiveCaseStudy}
+          />
+        )}
+        {expId === 'living-matter' && (
+          <LivingMatterScene
+            themeConfig={expCfg}
+            performanceMode={experienceStudio.performanceMode}
+            mobileQualityMode={experienceStudio.mobileQualityMode}
+            reducedMotion={reducedMotion}
+            displayName={displayName}
+            headline={tabContent.headline}
+            featuredProject={featuredProject}
+            onSelectProject={setActiveCaseStudy}
+          />
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <div className="theme-well inline-flex items-center gap-2.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-300">
             <span
               className="h-2 w-2 rounded-full"
@@ -110,20 +180,12 @@ export function UiuxEditorialWorld({
             {tabContent.availabilityBadge}
           </div>
 
-          <h1 className="text-4xl font-bold leading-[1.03] tracking-tight sm:text-6xl">
-            {tabContent.headline}
-          </h1>
-
-          <p className="max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base">
-            {tabContent.bio}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3.5 pt-1">
+          <div className="flex flex-wrap items-center gap-3">
             <MagneticButton
               href="#work"
               dataCursor="VIEW"
               style={{ backgroundColor: activeTheme.accent }}
-              className="tactile-btn inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-semibold text-black hover:opacity-90 sm:text-sm"
+              className="tactile-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-black hover:opacity-90"
             >
               View Case Studies
               <ArrowUpRight className="h-4 w-4" />
@@ -137,7 +199,7 @@ export function UiuxEditorialWorld({
                 rel="noreferrer"
                 onClick={onResumeDownload}
                 dataCursor="CV"
-                className="theme-btn-secondary tactile-btn inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-medium text-white hover:opacity-90 sm:text-sm"
+                className="theme-btn-secondary tactile-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-white hover:opacity-90"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download Resume
@@ -146,17 +208,13 @@ export function UiuxEditorialWorld({
               <MagneticButton
                 href="#contact"
                 dataCursor="HIRE"
-                className="theme-btn-secondary tactile-btn inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-medium text-white hover:opacity-90 sm:text-sm"
+                className="theme-btn-secondary tactile-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-white hover:opacity-90"
               >
                 <FileText className="h-3.5 w-3.5" />
                 Request Resume
               </MagneticButton>
             )}
           </div>
-        </motion.div>
-
-        <div className="lg:col-span-5">
-          <Visual2D mode="uiux" accent={activeTheme.accent} />
         </div>
       </section>
 

@@ -19,12 +19,14 @@ import {
   SEED_SETTINGS,
 } from '@/lib/seed';
 import { normalizeViewTheme } from '@/lib/themes';
+import { normalizeExperienceStudio } from '@/lib/experiences';
 
 function withNormalizedThemes(s: SiteSettings): SiteSettings {
   return {
     ...SEED_SETTINGS,
     ...s,
     customPresets: Array.isArray(s.customPresets) ? s.customPresets : [],
+    experienceStudio: normalizeExperienceStudio(s.experienceStudio),
     uiux: {
       ...SEED_SETTINGS.uiux,
       ...s.uiux,

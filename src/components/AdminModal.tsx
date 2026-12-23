@@ -19,6 +19,7 @@ import {
   Plus,
   RefreshCw,
   Settings,
+  Sparkles,
   Star,
   Trash2,
   Upload,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react';
 import {
   AnalyticsSummary,
+  ExperienceId,
   Inquiry,
   MediaType,
   PortfolioBackup,
@@ -36,6 +38,8 @@ import {
 } from '@/types/portfolio';
 import { detectMediaTypeFromUrl } from '@/lib/media';
 import { ThemePanelEditor } from '@/components/ThemePanelEditor';
+import { ExperienceStudioPanel } from '@/components/ExperienceStudioPanel';
+import { DEFAULT_EXPERIENCE_STUDIO } from '@/lib/experiences';
 
 interface AdminModalProps {
   isOpen: boolean;
@@ -46,10 +50,11 @@ interface AdminModalProps {
   projects: Project[];
   resume: ResumeConfig;
   onSettingsApplied?: (settings: SiteSettings) => void;
+  onPreviewExperience?: (tab: PortfolioTab, id: ExperienceId) => void;
   onRefreshData: () => Promise<void>;
 }
 
-type AdminTab = 'analytics' | 'portfolio' | 'resume' | 'settings';
+type AdminTab = 'analytics' | 'experience' | 'portfolio' | 'resume' | 'settings';
 
 export function AdminModal({
   isOpen,
@@ -60,6 +65,7 @@ export function AdminModal({
   projects,
   resume,
   onSettingsApplied,
+  onPreviewExperience,
   onRefreshData,
 }: AdminModalProps) {
   // Login state
@@ -575,6 +581,7 @@ export function AdminModal({
         <div className="flex items-center gap-1 overflow-x-auto border-b border-white/[0.08] px-4 py-2 sm:px-6">
           {(
             [
+              { id: 'experience', label: 'Experience Studio', icon: Sparkles },
               { id: 'analytics', label: 'Analytics', icon: BarChart3 },
               { id: 'portfolio', label: 'Portfolio Manager', icon: FolderKanban },
               { id: 'resume', label: 'Resume Upload', icon: FileText },
@@ -602,6 +609,29 @@ export function AdminModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          {/* EXPERIENCE STUDIO */}
+          {activeTab === 'experience' && (
+            <ExperienceStudioPanel
+              studio={draftSettings.experienceStudio || DEFAULT_EXPERIENCE_STUDIO}
+              busy={busy}
+              onChange={(nextStudio) => {
+                setDraftSettings({ ...draftSettings, experienceStudio: nextStudio });
+              }}
+              onSave={(nextStudio) => {
+                const updated: SiteSettings = {
+                  ...draftSettings,
+                  experienceStudio: nextStudio,
+                };
+                setDraftSettings(updated);
+                saveSettings(undefined, updated);
+              }}
+              onPreview={(tab, id) => {
+                onPreviewExperience?.(tab, id);
+                onClose();
+              }}
+            />
+          )}
+
           {/* TAB 1: ANALYTICS */}
           {activeTab === 'analytics' && (
             <div className="space-y-6">

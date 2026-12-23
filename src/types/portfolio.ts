@@ -1,5 +1,30 @@
 export type PortfolioTab = 'uiux' | 'video';
 
+export type VideoExperienceId = 'particle-cinema' | 'cinematic-archive' | 'afterimage';
+export type UiuxExperienceId = 'digital-atelier' | 'spatial-museum' | 'living-matter';
+export type ExperienceId = VideoExperienceId | UiuxExperienceId;
+
+export interface ExperienceThemeConfig {
+  enabled: boolean;
+  soundEnabled: boolean;
+  interactionIntensity: number;
+  renderQuality: 'auto' | 'low' | 'medium' | 'high';
+  animationIntensity: number;
+  reducedMotionBehavior: 'respect' | 'minimal' | 'off';
+}
+
+export interface ExperienceStudioConfig {
+  activeVideoExperience: VideoExperienceId;
+  activeUiuxExperience: UiuxExperienceId;
+  soundMasterEnabled: boolean;
+  loadingSequenceEnabled: boolean;
+  performanceMode: 'balanced' | 'high-quality' | 'battery-saver';
+  mobileQualityMode: 'adaptive' | 'lite' | 'static-fallback';
+  cursorEffectsEnabled: boolean;
+  reducedMotionOverride: 'system' | 'force-reduced';
+  experiences: Record<ExperienceId, ExperienceThemeConfig>;
+}
+
 export type ThemePresetId =
   | 'master-editorial'
   | 'oled-minimal'
@@ -140,6 +165,7 @@ export interface SiteSettings {
     uiux: ViewThemeConfig;
     video: ViewThemeConfig;
   };
+  experienceStudio?: ExperienceStudioConfig;
   customPresets: CustomThemePreset[];
   uiux: TabContent;
   video: TabContent;
