@@ -412,9 +412,13 @@ export function PortfolioApp({
               onMouseLeave={handleLogoPressEnd}
               aria-label="Samayran brand mark"
               data-cursor="HOME"
-              className="theme-well flex h-9 w-9 select-none items-center justify-center rounded-lg text-xs font-bold tracking-tight"
+              className="theme-well flex h-9 w-9 select-none items-center justify-center overflow-hidden rounded-lg p-0"
             >
-              S
+              <img
+                src="/avatar.jpg"
+                alt={settings.displayName}
+                className="h-full w-full object-cover"
+              />
             </button>
             <a href="#" className="text-sm font-semibold tracking-tight">
               {settings.displayName}
