@@ -71,8 +71,19 @@ function getStorageBucket(): string {
   return process.env.SUPABASE_STORAGE_BUCKET?.trim() || 'portfolio-media';
 }
 
+let memoryStore: LocalStoreData | null = null;
+
+function getInitialStoreData(): LocalStoreData {
+  return {
+    settings: SEED_SETTINGS,
+    projects: SEED_PROJECTS,
+    resume: SEED_RESUME,
+    analytics: createSeedAnalytics(),
+    inquiries: [],
+  };
+}
+
 async function ensureLocalData(): Promise<LocalStoreData> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
   try {
     const raw = await fs.readFile(DATA_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<LocalStoreData>;
@@ -84,21 +95,27 @@ async function ensureLocalData(): Promise<LocalStoreData> {
       inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
     };
   } catch {
-    const initial: LocalStoreData = {
-      settings: SEED_SETTINGS,
-      projects: SEED_PROJECTS,
-      resume: SEED_RESUME,
-      analytics: createSeedAnalytics(),
-      inquiries: [],
-    };
-    await fs.writeFile(DATA_FILE, JSON.stringify(initial, null, 2), 'utf8');
-    return initial;
+    if (!memoryStore) {
+      memoryStore = getInitialStoreData();
+    }
+    try {
+      await fs.mkdir(DATA_DIR, { recursive: true });
+      await fs.writeFile(DATA_FILE, JSON.stringify(memoryStore, null, 2), 'utf8');
+    } catch {
+      // Read-only filesystem (e.g. Vercel serverless without Supabase env vars): use memoryStore safely
+    }
+    return memoryStore;
   }
 }
 
 async function saveLocalData(data: LocalStoreData): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  memoryStore = data;
+  try {
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    await fs.writeFile(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  } catch {
+    // Read-only filesystem fallback: keep in memoryStore
+  }
 }
 
 // ============================================================================
