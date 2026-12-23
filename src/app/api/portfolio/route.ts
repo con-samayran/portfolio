@@ -3,6 +3,9 @@ import { isAdminAuthenticated } from '@/lib/auth';
 import { exportBackup, getPortfolioState, importBackup } from '@/lib/store';
 import { PortfolioBackup } from '@/types/portfolio';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET(req: NextRequest) {
   try {
     const isAdmin = await isAdminAuthenticated();

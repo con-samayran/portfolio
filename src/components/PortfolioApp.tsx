@@ -81,29 +81,8 @@ export function PortfolioApp({
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const visitLoggedRef = useRef(false);
 
-  // Persist & hydrate settings locally if Supabase isn't configured on serverless host
-  useEffect(() => {
-    try {
-      const cached = localStorage.getItem('samayran_settings_cache_v2');
-      if (cached) {
-        const parsed = JSON.parse(cached) as SiteSettings;
-        if (parsed?.themes) {
-          setSettings(parsed);
-          setActiveTab(parsed.defaultTab || 'uiux');
-        }
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
-
-  const applyAndCacheSettings = useCallback((next: SiteSettings) => {
+  const applySettings = useCallback((next: SiteSettings) => {
     setSettings(next);
-    try {
-      localStorage.setItem('samayran_settings_cache_v2', JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
   }, []);
 
   // Global Lenis Smooth Scroll synced with GSAP ScrollTrigger
@@ -154,7 +133,8 @@ export function PortfolioApp({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         type: 'visit',
-        detail: `Visited ${initialSettings.domainLabel}`,
+        detail: 'Portfolio visit',
+        tab: activeTab,
       }),
     }).catch(() => {});
   }, [initialSettings.domainLabel]);
@@ -780,7 +760,7 @@ export function PortfolioApp({
         settings={settings}
         projects={projects}
         resume={resume}
-        onSettingsApplied={applyAndCacheSettings}
+        onSettingsApplied={applySettings}
         onRefreshData={refreshData}
       />
     </div>

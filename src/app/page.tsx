@@ -4,6 +4,7 @@ import { SEED_PROJECTS, SEED_RESUME, SEED_SETTINGS } from '@/lib/seed';
 import { PortfolioApp } from '@/components/PortfolioApp';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export default async function HomePage() {
   let state = {

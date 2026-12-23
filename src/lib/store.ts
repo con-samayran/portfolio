@@ -52,11 +52,20 @@ const DATA_DIR = path.join(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'portfolio.json');
 const UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads');
 
+let warnedMissingSupabase = false;
+
 function isSupabaseConfigured(): boolean {
-  return Boolean(
+  const configured = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
       process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
   );
+  if (!configured && !warnedMissingSupabase) {
+    warnedMissingSupabase = true;
+    console.warn(
+      '[store] Supabase env vars missing (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY). Falling back to local/memory store.'
+    );
+  }
+  return configured;
 }
 
 function getSupabaseAdmin(): SupabaseClient {
@@ -441,13 +450,17 @@ export async function recordAnalyticsEvent(
   }
 
   const sb = getSupabaseAdmin();
-  await sb.from('analytics_events').insert({
+  const { error } = await sb.from('analytics_events').insert({
     event_type: type,
     tab: tab || null,
     detail,
     event_date: todayIso,
     created_at: nowIso,
   });
+  if (error) {
+    console.error('[store] analytics_events insert failed:', error);
+    throw new Error(`Analytics insert failed: ${error.message}`);
+  }
 }
 
 export async function getAnalyticsSummary(): Promise<{
@@ -485,7 +498,8 @@ export async function getAnalyticsSummary(): Promise<{
   let contactInquiries = 0;
 
   for (const ev of events) {
-    const day = dayMap.get(ev.event_date);
+    const dateKey = ev.event_date ? String(ev.event_date).slice(0, 10) : '';
+    const day = dayMap.get(dateKey);
     if (ev.event_type === 'visit') {
       totalVisits += 1;
       if (day) day.visits += 1;

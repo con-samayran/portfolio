@@ -7,6 +7,9 @@ import {
 } from '@/lib/store';
 import { ActivityItem, PortfolioTab } from '@/types/portfolio';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET() {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
@@ -41,8 +44,11 @@ export async function POST(req: NextRequest) {
       body.tab
     );
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: 'Invalid analytics payload.' }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Failed to record analytics event.' },
+      { status: 500 }
+    );
   }
 }
 

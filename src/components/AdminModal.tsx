@@ -117,7 +117,7 @@ export function AdminModal({
 
   async function loadAnalytics() {
     try {
-      const res = await fetch('/api/analytics');
+      const res = await fetch('/api/analytics', { cache: 'no-store' });
       if (res.ok) {
         const data = (await res.json()) as {
           analytics: AnalyticsSummary;
