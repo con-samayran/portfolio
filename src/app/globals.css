@@ -38,12 +38,66 @@
   --m-border-w: 1px;
   --m-border-alpha: 0.14;
   --m-bg-alpha: 0.85;
+  --console-hairline: rgba(255, 255, 255, 0.11);
+  --console-hairline-strong: rgba(255, 255, 255, 0.24);
+  --console-muted: #a1a1aa;
+  --console-subtle: #71717a;
+  --console-panel: rgba(10, 10, 14, 0.62);
+  --console-scrim: rgba(6, 6, 9, 0.86);
   background-color: var(--theme-bg);
   color: var(--theme-text);
   transition:
     background-color 350ms ease,
     color 350ms ease,
     border-color 350ms ease;
+}
+
+[data-polarity="light"] {
+  --console-hairline: rgba(17, 17, 20, 0.12);
+  --console-hairline-strong: rgba(17, 17, 20, 0.28);
+  --console-muted: #52525b;
+  --console-subtle: #71717a;
+  --console-panel: rgba(255, 255, 255, 0.72);
+  --console-scrim: rgba(246, 245, 240, 0.9);
+}
+
+.console-shell {
+  width: 100%;
+  max-width: 1720px;
+  margin-inline: auto;
+  padding-inline: clamp(0.75rem, 2.4vw, 2.75rem);
+}
+
+.console-hairline {
+  border-color: var(--console-hairline);
+}
+
+.console-hairline-strong {
+  border-color: var(--console-hairline-strong);
+}
+
+.console-display {
+  font-size: clamp(1.85rem, 4.3vw, 4.75rem);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+
+.console-section-title {
+  font-size: clamp(1.5rem, 2.7vw, 2.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.xray-blueprint-grid {
+  background-image:
+    linear-gradient(to right, var(--console-hairline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--console-hairline) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.console-focus-ring:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 2px;
 }
 
 .theme-root .surface-card,
@@ -632,11 +686,15 @@
 }
 [data-polarity="light"] main .text-zinc-300,
 [data-polarity="light"] main .text-zinc-400,
-[data-polarity="light"] header .text-zinc-400 {
-  color: #3f3f46;
+[data-polarity="light"] main .text-zinc-500,
+[data-polarity="light"] header .text-zinc-400,
+[data-polarity="light"] footer .text-zinc-400,
+[data-polarity="light"] footer .text-zinc-500 {
+  color: #52525b;
 }
 [data-polarity="light"] .webgl-stage-dark .text-zinc-300,
-[data-polarity="light"] .webgl-stage-dark .text-zinc-400 {
+[data-polarity="light"] .webgl-stage-dark .text-zinc-400,
+[data-polarity="light"] .webgl-stage-dark .text-zinc-500 {
   color: #d4d4d8 !important;
 }
 [data-polarity="light"] .fx-grid-bg {
@@ -852,6 +910,22 @@
 [data-motion="off"] .aurora-blob,
 [data-motion="off"] .surface-card {
   animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-kinetic-marquee,
+  .fx-grain,
+  .aurora-blob,
+  .surface-card {
+    animation: none !important;
+  }
+  .theme-root,
+  .theme-root .surface-card,
+  .theme-root .theme-nav,
+  .theme-root .theme-well,
+  .theme-root .theme-btn-secondary {
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .oled-card {

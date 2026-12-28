@@ -15,6 +15,8 @@ interface SpatialMuseumSceneProps {
   headline: string;
   projects: Project[];
   onSelectProject: (project: Project) => void;
+  accent?: string;
+  stageFooter?: React.ReactNode;
 }
 
 export function SpatialMuseumScene({
@@ -26,6 +28,8 @@ export function SpatialMuseumScene({
   headline,
   projects,
   onSelectProject,
+  accent = '#a78bfa',
+  stageFooter,
 }: SpatialMuseumSceneProps) {
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
@@ -160,43 +164,58 @@ export function SpatialMuseumScene({
   const focusedProject = focusedIndex !== null ? projects[focusedIndex] : null;
 
   return (
-    <div className="webgl-stage-dark relative h-[76vh] min-h-[560px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#060608]">
-      <SceneHost
-        setup={setup}
-        renderQuality={themeConfig.renderQuality}
-        performanceMode={performanceMode}
-        mobileQualityMode={mobileQualityMode}
-        reducedMotion={reducedMotion}
-        fallback={
-          <div className="flex h-full items-center justify-center p-10 text-sm text-zinc-400">
-            Spatial Design Museum gallery fallback active.
-          </div>
-        }
-        dataCursor={focusedProject ? 'OPEN CASE' : 'ENTER ZONE'}
-        className="absolute inset-0 h-full w-full"
+    <div className="webgl-stage-dark console-hairline relative flex w-full flex-col overflow-hidden border bg-[#060608] md:min-h-[clamp(520px,70svh,780px)] md:justify-between">
+      <div className="relative h-[36svh] min-h-[220px] max-h-[300px] w-full shrink-0 md:absolute md:inset-0 md:h-full md:max-h-none">
+        <SceneHost
+          setup={setup}
+          renderQuality={themeConfig.renderQuality}
+          performanceMode={performanceMode}
+          mobileQualityMode={mobileQualityMode}
+          reducedMotion={reducedMotion}
+          fallback={
+            <div className="flex h-full items-center justify-center p-8 text-sm text-zinc-400">
+              Spatial Design Museum gallery fallback active.
+            </div>
+          }
+          dataCursor={focusedProject ? 'OPEN CASE' : 'ENTER ZONE'}
+          className="h-full w-full"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#060608] to-transparent md:hidden"
+        />
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 hidden md:block"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(6,6,8,0.9) 0%, rgba(6,6,8,0.65) 42%, rgba(6,6,8,0.12) 74%, transparent 100%)',
+        }}
       />
 
-      <div className="pointer-events-none relative z-10 flex h-full flex-col justify-between p-6 sm:p-12">
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.26em] text-zinc-300">
+      <div className="pointer-events-none relative z-10 flex flex-1 flex-col justify-between gap-6 p-4 sm:p-8 lg:p-12">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-zinc-300">
             {displayName} · SPATIAL DESIGN MUSEUM
           </span>
           {focusedProject && (
             <button
               type="button"
               onClick={() => setFocusedIndex(null)}
-              className="pointer-events-auto rounded-full border border-white/15 bg-black/75 px-3.5 py-1 font-mono text-[10px] text-white"
+              className="pointer-events-auto console-focus-ring min-h-[36px] rounded-full border border-white/15 bg-black/75 px-3.5 py-1 font-mono text-[10px] text-white"
             >
               ← Return to Hall
             </button>
           )}
         </div>
 
-        <div className="max-w-lg space-y-4">
-          <h1 className="text-4xl font-bold leading-[1.02] tracking-tight text-white sm:text-5xl">
+        <div className="my-auto max-w-xl space-y-4">
+          <h1 className="console-display font-bold text-white">
             {focusedProject ? focusedProject.title : headline}
           </h1>
-          <p className="text-xs leading-relaxed text-zinc-300/90 sm:text-sm">
+          <p className="max-w-[54ch] text-xs leading-relaxed text-zinc-300/90 sm:text-sm lg:text-base">
             {focusedProject
               ? focusedProject.description
               : 'Click an architectural monolith to enter its exhibition room.'}
@@ -208,14 +227,17 @@ export function SpatialMuseumScene({
                 type="button"
                 onClick={() => onSelectProject(p)}
                 data-cursor="VIEW"
-                className="rounded-full border border-white/15 bg-black/75 px-3.5 py-1.5 font-mono text-[10px] text-white hover:border-white/40"
+                className="console-focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-3.5 py-1.5 font-mono text-[10px] text-white hover:border-white/40"
               >
-                0{idx + 1} · {p.title}
+                <span style={{ color: accent }}>0{idx + 1}</span>
+                <span>{p.title}</span>
               </button>
             ))}
           </div>
         </div>
       </div>
+
+      {stageFooter && <div className="relative z-20">{stageFooter}</div>}
     </div>
   );
 }

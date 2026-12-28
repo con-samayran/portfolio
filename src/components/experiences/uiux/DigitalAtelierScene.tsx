@@ -16,6 +16,8 @@ interface DigitalAtelierSceneProps {
   bio: string;
   projects: Project[];
   onSelectProject: (project: Project) => void;
+  accent?: string;
+  stageFooter?: React.ReactNode;
 }
 
 function createUiPlateTexture(project: Project, index: number): THREE.CanvasTexture {
@@ -76,6 +78,8 @@ export function DigitalAtelierScene({
   bio,
   projects,
   onSelectProject,
+  accent = '#a78bfa',
+  stageFooter,
 }: DigitalAtelierSceneProps) {
   const [assembledMode, setAssembledMode] = useState<'sculptural' | 'reorganized'>('sculptural');
 
@@ -183,6 +187,11 @@ export function DigitalAtelierScene({
       const interactionStrength = (themeConfig.interactionIntensity ?? 80) / 100;
 
       return {
+        onResize: (w) => {
+          const narrow = w < 768;
+          group.position.x = narrow ? 0 : 0.95;
+          camera.position.z = narrow ? 6.6 : 5.2;
+        },
         onPointerMove: (nx, ny) => {
           pointerNX = nx;
           pointerNY = ny;
@@ -262,57 +271,79 @@ export function DigitalAtelierScene({
   );
 
   return (
-    <div className="webgl-stage-dark relative h-[76vh] min-h-[560px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07070a]">
-      <SceneHost
-        setup={setup}
-        renderQuality={themeConfig.renderQuality}
-        performanceMode={performanceMode}
-        mobileQualityMode={mobileQualityMode}
-        reducedMotion={reducedMotion}
-        fallback={
-          <div className="flex h-full items-center justify-center p-10 text-sm text-zinc-400">
-            Digital Atelier architectural fallback active.
-          </div>
-        }
-        dataCursor={assembledMode === 'reorganized' ? 'OPEN' : 'DRAG / CLICK'}
-        className="absolute inset-0 h-full w-full"
+    <div className="webgl-stage-dark console-hairline relative flex w-full flex-col overflow-hidden border bg-[#06070a] md:min-h-[clamp(520px,70svh,780px)] md:justify-between">
+      <div className="relative h-[36svh] min-h-[220px] max-h-[300px] w-full shrink-0 md:pointer-events-auto md:absolute md:inset-0 md:h-full md:max-h-none">
+        <SceneHost
+          setup={setup}
+          renderQuality={themeConfig.renderQuality}
+          performanceMode={performanceMode}
+          mobileQualityMode={mobileQualityMode}
+          reducedMotion={reducedMotion}
+          fallback={
+            <div className="flex h-full items-center justify-center p-8 text-sm text-zinc-400">
+              Digital Atelier architectural fallback active.
+            </div>
+          }
+          dataCursor={assembledMode === 'reorganized' ? 'OPEN' : 'DRAG / CLICK'}
+          className="h-full w-full"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#06070a] to-transparent md:hidden"
+        />
+      </div>
+
+      {/* Directional architectural scrim for crisp contrast on tablet/desktop/TV */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 hidden md:block"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(6,7,10,0.92) 0%, rgba(6,7,10,0.74) 42%, rgba(6,7,10,0.12) 76%, transparent 100%)',
+        }}
       />
 
-      <div className="pointer-events-none relative z-10 flex h-full flex-col justify-between p-6 sm:p-12">
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.26em] text-zinc-300">
+      <div className="pointer-events-none relative z-10 flex flex-1 flex-col justify-between gap-6 p-4 sm:p-8 lg:p-12">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-zinc-300">
             {displayName} · DIGITAL ATELIER
           </span>
-          <span className="rounded-full border border-white/10 bg-black/60 px-3 py-1 font-mono text-[10px] text-zinc-400">
+          <span
+            className="rounded-full border border-white/15 bg-black/70 px-3 py-1 font-mono text-[10px] text-zinc-300"
+            style={{ borderColor: `${accent}44` }}
+          >
             {assembledMode === 'reorganized'
-              ? 'INTERFACE GRID · CLICK PLATE TO OPEN'
-              : 'DRAG PLATES · CLICK TO REORGANIZE'}
+              ? 'INTERFACE GRID · CLICK PLATE'
+              : 'DRAG PLATES · CLICK TO GRID'}
           </span>
         </div>
 
-        <div className="max-w-lg space-y-4">
-          <h1 className="text-4xl font-bold leading-[1.02] tracking-tight text-white sm:text-5xl">
-            {headline}
-          </h1>
-          <p className="text-xs leading-relaxed text-zinc-300/90 sm:text-sm">{bio}</p>
+        <div className="my-auto max-w-xl space-y-4">
+          <h1 className="console-display font-bold text-white">{headline}</h1>
+          <p className="max-w-[54ch] text-xs leading-relaxed text-zinc-300/90 sm:text-sm lg:text-base">
+            {bio}
+          </p>
 
           {projects.length > 0 && (
             <div className="pointer-events-auto flex flex-wrap gap-2 pt-1">
-              {projects.slice(0, 3).map((p) => (
+              {projects.slice(0, 3).map((p, idx) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => onSelectProject(p)}
                   data-cursor="VIEW"
-                  className="rounded-full border border-white/15 bg-black/70 px-3.5 py-1.5 font-mono text-[10px] text-white backdrop-blur-md hover:border-white/40"
+                  className="console-focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-3.5 py-1.5 font-mono text-[10px] text-white backdrop-blur-md transition hover:border-white/45"
                 >
-                  {p.title}
+                  <span style={{ color: accent }}>0{idx + 1}</span>
+                  <span>{p.title}</span>
                 </button>
               ))}
             </div>
           )}
         </div>
       </div>
+
+      {stageFooter && <div className="relative z-20">{stageFooter}</div>}
     </div>
   );
 }

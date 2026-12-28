@@ -4,13 +4,16 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { motion, useScroll, useSpring } from 'framer-motion';
+import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import {
   ArrowUpRight,
   Check,
+  Download,
   ExternalLink,
+  FileText,
   Instagram,
   Mail,
+  Menu,
   Send,
   Sparkles,
   Volume2,
@@ -70,6 +73,7 @@ export function PortfolioApp({
 
   // Sound control (always OFF by default until user clicks toggle)
   const [soundOn, setSoundOn] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Non-destructive Experience Preview from Admin Studio
   const [previewExp, setPreviewExp] = useState<{
@@ -161,11 +165,16 @@ export function PortfolioApp({
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
         e.preventDefault();
         setAdminOpen(true);
+      } else if (e.key === 'Escape') {
+        if (figmaEmbedUrl) setFigmaEmbedUrl(null);
+        else if (lightboxProject) setLightboxProject(null);
+        else if (adminOpen) setAdminOpen(false);
+        else if (mobileMenuOpen) setMobileMenuOpen(false);
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [figmaEmbedUrl, lightboxProject, adminOpen, mobileMenuOpen]);
 
   function handleSecretDotClick() {
     tapCountRef.current += 1;
@@ -438,10 +447,10 @@ export function PortfolioApp({
         />
       )}
 
-      {/* COMMON HEADER */}
-      <header className="theme-nav sticky top-0 z-40">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
+      {/* COMMON COMMAND HEADER */}
+      <header className="theme-nav console-hairline sticky top-0 z-40 border-b">
+        <div className="console-shell flex items-center justify-between gap-2 py-2.5 sm:gap-3 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={handleLogoSecretTap}
@@ -452,7 +461,7 @@ export function PortfolioApp({
               onMouseLeave={handleLogoPressEnd}
               aria-label="Samayran brand mark"
               data-cursor="HOME"
-              className="theme-well flex h-9 w-9 select-none items-center justify-center overflow-hidden rounded-lg p-0"
+              className="theme-well console-focus-ring flex h-9 w-9 shrink-0 select-none items-center justify-center overflow-hidden rounded-lg p-0"
             >
               <img
                 src="/avatar.jpg"
@@ -460,59 +469,167 @@ export function PortfolioApp({
                 className="h-full w-full object-cover"
               />
             </button>
-            <a href="#" className="text-sm font-semibold tracking-tight">
+            <a
+              href="#"
+              className="console-focus-ring truncate text-xs font-semibold tracking-tight sm:text-sm"
+            >
               {settings.displayName}
             </a>
           </div>
 
-          <ModeSwitch mode={activeTab} onChange={switchTab} />
+          <div className="shrink-0">
+            <ModeSwitch
+              mode={activeTab}
+              onChange={(m) => {
+                setMobileMenuOpen(false);
+                switchTab(m);
+              }}
+            />
+          </div>
 
-          <div className="flex items-center gap-4 text-xs font-medium text-zinc-400">
+          <div className="flex shrink-0 items-center gap-2 text-xs font-medium text-zinc-400 sm:gap-3">
             <button
               type="button"
               onClick={toggleSound}
               aria-label={soundOn ? 'Mute ambient sound' : 'Enable ambient sound'}
               data-cursor={soundOn ? 'MUTE' : 'SOUND'}
-              className="theme-btn-secondary tactile-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] text-white"
+              className="theme-btn-secondary tactile-btn console-focus-ring inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] text-white sm:px-3"
             >
               {soundOn ? (
                 <Volume2 className="h-3.5 w-3.5" style={{ color: activeTheme.accent }} />
               ) : (
                 <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
               )}
-              <span className="hidden sm:inline">{soundOn ? 'Sound On' : 'Muted'}</span>
+              <span className="hidden lg:inline">{soundOn ? 'Sound On' : 'Muted'}</span>
             </button>
 
-            <div className="hidden items-center gap-5 md:flex">
-              <a href="#work" className="transition hover:text-white" data-cursor="WORK">
+            {resume.fileUrl && (
+              <a
+                href={resume.fileUrl}
+                download={resume.fileType !== 'link' ? resume.fileName : undefined}
+                target="_blank"
+                rel="noreferrer"
+                onClick={handleResumeDownload}
+                data-cursor="CV"
+                className="theme-btn-secondary tactile-btn console-focus-ring hidden min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] text-white lg:inline-flex"
+              >
+                <Download className="h-3 w-3" style={{ color: activeTheme.accent }} />
+                <span>Resume</span>
+              </a>
+            )}
+
+            <nav aria-label="Primary sections" className="hidden items-center gap-5 md:flex">
+              <a href="#work" className="console-focus-ring transition hover:text-white" data-cursor="WORK">
                 Work
               </a>
-              <a href="#about" className="transition hover:text-white" data-cursor="ABOUT">
+              <a
+                href="#capabilities"
+                className="console-focus-ring transition hover:text-white"
+                data-cursor="CRAFT"
+              >
+                Craft
+              </a>
+              <a href="#about" className="console-focus-ring transition hover:text-white" data-cursor="ABOUT">
                 About
               </a>
               <a
                 href="#contact"
                 data-cursor="HIRE"
-                className="theme-btn-secondary tactile-btn rounded-full px-4 py-1.5 text-white hover:opacity-90"
+                className="theme-btn-secondary tactile-btn console-focus-ring inline-flex min-h-[36px] items-center rounded-full px-4 py-1.5 text-white hover:opacity-90"
               >
                 Contact
               </a>
-            </div>
+            </nav>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="theme-btn-secondary tactile-btn console-focus-ring inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-full p-2 text-white md:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
           </div>
         </div>
+
+        {/* MOBILE SECTION DRAWER */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.nav
+              initial={isReducedMotion ? { opacity: 1 } : { height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={isReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              transition={{ duration: 0.22 }}
+              aria-label="Mobile sections"
+              className="console-hairline overflow-hidden border-t md:hidden"
+            >
+              <div className="console-shell grid grid-cols-2 gap-2 py-3 text-xs font-medium">
+                <a
+                  href="#work"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="theme-well console-focus-ring flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2"
+                >
+                  <span>01 / Work</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
+                </a>
+                <a
+                  href="#capabilities"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="theme-well console-focus-ring flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2"
+                >
+                  <span>02 / Craft</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
+                </a>
+                <a
+                  href="#about"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="theme-well console-focus-ring flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2"
+                >
+                  <span>03 / About</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
+                </a>
+                <a
+                  href="#contact"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="theme-well console-focus-ring flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2"
+                >
+                  <span>04 / Contact</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
+                </a>
+                {resume.fileUrl && (
+                  <a
+                    href={resume.fileUrl}
+                    download={resume.fileType !== 'link' ? resume.fileName : undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => {
+                      handleResumeDownload();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="theme-well console-focus-ring col-span-2 flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-3.5 py-2 font-semibold"
+                  >
+                    <Download className="h-3.5 w-3.5" style={{ color: activeTheme.accent }} />
+                    <span>Download Resume ({resume.fileName})</span>
+                  </a>
+                )}
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
       </header>
 
       {/* NON-DESTRUCTIVE EXPERIENCE PREVIEW BANNER */}
       {previewExp && (
-        <div className="relative z-40 mx-auto mt-3 flex max-w-6xl items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-xs text-amber-200">
-          <span className="font-mono text-[11px]">
-            PREVIEWING EXPERIENCE: <strong>{previewExp.id}</strong> (Saved site settings untouched)
-          </span>
-          <div className="flex items-center gap-2">
+        <div className="console-shell relative z-40 mt-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-xs text-amber-200">
+            <span className="font-mono text-[11px]">
+              PREVIEWING EXPERIENCE: <strong>{previewExp.id}</strong> (Saved site settings untouched)
+            </span>
             <button
               type="button"
               onClick={() => setPreviewExp(null)}
-              className="rounded-lg border border-white/20 bg-black/50 px-2.5 py-1 text-[11px] text-white"
+              className="console-focus-ring min-h-[36px] rounded-lg border border-white/20 bg-black/50 px-3 py-1 text-[11px] text-white"
             >
               Exit Preview
             </button>
@@ -520,58 +637,92 @@ export function PortfolioApp({
         </div>
       )}
 
-      <main className="relative z-10 mx-auto max-w-6xl px-4 pb-24 pt-10 sm:px-6 sm:pt-14">
-        {activeTab === 'uiux' ? (
-          <UiuxEditorialWorld
-            displayName={settings.displayName}
-            tabContent={tabContent}
-            projects={visibleProjects}
-            resume={resume}
-            activeTheme={activeTheme}
-            experienceStudio={studio}
-            activeExperienceOverride={
-              previewExp?.tab === 'uiux'
-                ? (previewExp.id as UiuxExperienceId)
-                : undefined
-            }
-            isBento={isBento}
-            onResumeDownload={handleResumeDownload}
-            onOpenFigma={setFigmaEmbedUrl}
-          />
-        ) : (
-          <VideoCinematicWorld
-            displayName={settings.displayName}
-            tabContent={tabContent}
-            projects={visibleProjects}
-            activeTheme={activeTheme}
-            experienceStudio={studio}
-            activeExperienceOverride={
-              previewExp?.tab === 'video'
-                ? (previewExp.id as VideoExperienceId)
-                : undefined
-            }
-            onSelectLightbox={setLightboxProject}
-            onVideoPlay={handleVideoPlay}
-          />
-        )}
+      <main className="console-shell relative z-10 pb-20 pt-3 sm:pt-5 lg:pb-28">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab}
+            initial={isReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={isReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={{
+              duration: isReducedMotion ? 0.15 : 0.32,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+          >
+            {activeTab === 'uiux' ? (
+              <UiuxEditorialWorld
+                displayName={settings.displayName}
+                tabContent={tabContent}
+                projects={visibleProjects}
+                resume={resume}
+                activeTheme={activeTheme}
+                experienceStudio={studio}
+                activeExperienceOverride={
+                  previewExp?.tab === 'uiux'
+                    ? (previewExp.id as UiuxExperienceId)
+                    : undefined
+                }
+                isBento={isBento}
+                onResumeDownload={handleResumeDownload}
+                onOpenFigma={setFigmaEmbedUrl}
+              />
+            ) : (
+              <VideoCinematicWorld
+                displayName={settings.displayName}
+                tabContent={tabContent}
+                projects={visibleProjects}
+                activeTheme={activeTheme}
+                experienceStudio={studio}
+                activeExperienceOverride={
+                  previewExp?.tab === 'video'
+                    ? (previewExp.id as VideoExperienceId)
+                    : undefined
+                }
+                onSelectLightbox={setLightboxProject}
+                onVideoPlay={handleVideoPlay}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
 
-        {/* SHARED ABOUT & CONTACT SECTIONS */}
-        <section id="about" className="mt-28 border-t border-white/[0.08] pt-20">
+        {/* 04 / DUAL-DISCIPLINE MONOGRAPH */}
+        <section id="about" className="console-hairline mt-20 border-t pt-14 sm:mt-24 sm:pt-16">
           <Reveal>
-            <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
-              <div className="lg:col-span-5">
-                <p
-                  className="font-mono text-[11px] font-medium uppercase tracking-[0.2em]"
-                  style={{ color: activeTheme.accent }}
-                >
-                  03 / About {settings.displayName}
-                </p>
-                <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-                  Two disciplines. One creative engine.
-                </h2>
+            <div className="console-hairline grid border lg:grid-cols-12">
+              <div className="console-hairline flex flex-col justify-between border-b p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-10">
+                <div>
+                  <p
+                    className="font-mono text-[11px] font-medium uppercase tracking-[0.2em]"
+                    style={{ color: activeTheme.accent }}
+                  >
+                    04 / Dual-Discipline Monograph
+                  </p>
+                  <h2 className="console-section-title mt-3 font-semibold">
+                    Two crafts. One creative engine.
+                  </h2>
+                </div>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <span className="theme-well rounded-full px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-300">
+                    {activeTab === 'uiux' ? 'Active: Product & UI/UX' : 'Active: Film & Color'}
+                  </span>
+                  {resume.fileUrl && (
+                    <a
+                      href={resume.fileUrl}
+                      download={resume.fileType !== 'link' ? resume.fileName : undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={handleResumeDownload}
+                      data-cursor="CV"
+                      className="theme-btn-secondary tactile-btn console-focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 py-1 font-mono text-[10px] uppercase tracking-wider text-white"
+                    >
+                      <FileText className="h-3 w-3" style={{ color: activeTheme.accent }} />
+                      Resume / CV
+                    </a>
+                  )}
+                </div>
               </div>
-              <div className="lg:col-span-7">
-                <p className="text-sm leading-relaxed text-zinc-300 sm:text-base">
+              <div className="flex items-center p-6 sm:p-8 lg:col-span-7 lg:p-10">
+                <p className="max-w-[65ch] text-sm leading-relaxed text-zinc-300 sm:text-base lg:text-lg lg:leading-relaxed">
                   {settings.aboutBio}
                 </p>
               </div>
@@ -579,36 +730,42 @@ export function PortfolioApp({
           </Reveal>
         </section>
 
-        <section id="contact" className="mt-24">
+        {/* 05 / DIRECT INQUIRY CONSOLE */}
+        <section id="contact" className="mt-16 sm:mt-20">
           <Reveal>
-            <div className="grid gap-8 lg:grid-cols-12">
-              <div className="space-y-5 lg:col-span-5">
-                <p
-                  className="font-mono text-[11px] font-medium uppercase tracking-[0.2em]"
-                  style={{ color: activeTheme.accent }}
-                >
-                  04 / Get in Touch
-                </p>
-                <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                  Let&apos;s build or edit something memorable.
-                </h2>
+            <div className="console-hairline grid border lg:grid-cols-12">
+              <div className="console-hairline flex flex-col justify-between space-y-6 border-b p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-10">
+                <div>
+                  <p
+                    className="font-mono text-[11px] font-medium uppercase tracking-[0.2em]"
+                    style={{ color: activeTheme.accent }}
+                  >
+                    05 / Direct Inquiry Console
+                  </p>
+                  <h2 className="console-section-title mt-3 font-semibold">
+                    Let&apos;s design or cut something unforgettable.
+                  </h2>
+                  <p className="mt-3 max-w-[46ch] text-xs leading-relaxed text-zinc-400 sm:text-sm">
+                    Select a discipline, share your timeline or brief, or reach out directly across channels.
+                  </p>
+                </div>
 
-                <div className="space-y-3 pt-2">
+                <div className="console-hairline divide-y border">
                   <a
                     href={settings.youtubeUrl}
                     target="_blank"
                     rel="noreferrer"
                     data-cursor="OPEN"
-                    className="surface-card flex items-center justify-between px-4 py-3.5"
+                    className="console-focus-ring flex min-h-[56px] items-center justify-between px-4 py-3.5 transition hover:bg-white/[0.03]"
                   >
                     <div className="flex items-center gap-3">
-                      <Youtube className="h-4 w-4 text-zinc-300" />
+                      <Youtube className="h-4 w-4 shrink-0 text-zinc-300" />
                       <div>
                         <p className="text-xs font-medium">YouTube</p>
                         <p className="text-[11px] text-zinc-400">{settings.youtubeHandle}</p>
                       </div>
                     </div>
-                    <ArrowUpRight className="h-4 w-4 text-zinc-500" />
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500" />
                   </a>
 
                   <a
@@ -616,43 +773,40 @@ export function PortfolioApp({
                     target="_blank"
                     rel="noreferrer"
                     data-cursor="OPEN"
-                    className="surface-card flex items-center justify-between px-4 py-3.5"
+                    className="console-focus-ring flex min-h-[56px] items-center justify-between px-4 py-3.5 transition hover:bg-white/[0.03]"
                   >
                     <div className="flex items-center gap-3">
-                      <Instagram className="h-4 w-4 text-zinc-300" />
+                      <Instagram className="h-4 w-4 shrink-0 text-zinc-300" />
                       <div>
                         <p className="text-xs font-medium">Instagram</p>
                         <p className="text-[11px] text-zinc-400">@{settings.instagramHandle}</p>
                       </div>
                     </div>
-                    <ArrowUpRight className="h-4 w-4 text-zinc-500" />
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500" />
                   </a>
 
                   <a
                     href={`mailto:${settings.email}`}
                     data-cursor="MAIL"
-                    className="surface-card flex items-center justify-between px-4 py-3.5"
+                    className="console-focus-ring flex min-h-[56px] items-center justify-between px-4 py-3.5 transition hover:bg-white/[0.03]"
                   >
                     <div className="flex items-center gap-3">
-                      <Mail className="h-4 w-4 text-zinc-300" />
+                      <Mail className="h-4 w-4 shrink-0 text-zinc-300" />
                       <div>
                         <p className="text-xs font-medium">Direct Email</p>
                         <p className="text-[11px] text-zinc-400">{settings.email}</p>
                       </div>
                     </div>
-                    <ArrowUpRight className="h-4 w-4 text-zinc-500" />
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500" />
                   </a>
                 </div>
               </div>
 
-              <div className="lg:col-span-7">
-                <form
-                  onSubmit={handleInquirySubmit}
-                  className="surface-card space-y-4 p-6 sm:p-8"
-                >
+              <div className="p-6 sm:p-8 lg:col-span-7 lg:p-10">
+                <form onSubmit={handleInquirySubmit} className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                      <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-400">
                         Your Name
                       </label>
                       <input
@@ -661,11 +815,11 @@ export function PortfolioApp({
                         value={inquiryName}
                         onChange={(e) => setInquiryName(e.target.value)}
                         placeholder="Agam Mishra"
-                        className="theme-well w-full rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 outline-none focus:ring-1 focus:ring-white/30"
+                        className="theme-well console-focus-ring min-h-[44px] w-full rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 outline-none"
                       />
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                      <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-400">
                         Email Address
                       </label>
                       <input
@@ -674,20 +828,20 @@ export function PortfolioApp({
                         value={inquiryEmail}
                         onChange={(e) => setInquiryEmail(e.target.value)}
                         placeholder="you@example.com"
-                        className="theme-well w-full rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 outline-none focus:ring-1 focus:ring-white/30"
+                        className="theme-well console-focus-ring min-h-[44px] w-full rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 outline-none"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                    <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-400">
                       Project Discipline
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => setInquiryDiscipline('uiux')}
-                        className={`tactile-btn rounded-xl px-3 py-2 text-xs font-medium ${
+                        className={`tactile-btn console-focus-ring min-h-[44px] rounded-xl px-3 py-2 text-xs font-medium ${
                           inquiryDiscipline === 'uiux'
                             ? 'theme-pill-active font-semibold'
                             : 'theme-well text-zinc-400 hover:text-white'
@@ -698,7 +852,7 @@ export function PortfolioApp({
                       <button
                         type="button"
                         onClick={() => setInquiryDiscipline('video')}
-                        className={`tactile-btn rounded-xl px-3 py-2 text-xs font-medium ${
+                        className={`tactile-btn console-focus-ring min-h-[44px] rounded-xl px-3 py-2 text-xs font-medium ${
                           inquiryDiscipline === 'video'
                             ? 'theme-pill-active font-semibold'
                             : 'theme-well text-zinc-400 hover:text-white'
@@ -710,7 +864,7 @@ export function PortfolioApp({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                    <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-400">
                       Project Details
                     </label>
                     <textarea
@@ -719,7 +873,7 @@ export function PortfolioApp({
                       value={inquiryMessage}
                       onChange={(e) => setInquiryMessage(e.target.value)}
                       placeholder="Tell me about your timeline, scope, or vision..."
-                      className="theme-well w-full rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 outline-none focus:ring-1 focus:ring-white/30"
+                      className="theme-well console-focus-ring w-full rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 outline-none"
                     />
                   </div>
 
@@ -727,7 +881,7 @@ export function PortfolioApp({
 
                   {inquirySent && (
                     <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
-                      <Check className="h-4 w-4" />
+                      <Check className="h-4 w-4 shrink-0" />
                       Message received! Samayran will reply shortly.
                     </div>
                   )}
@@ -736,7 +890,7 @@ export function PortfolioApp({
                     type="submit"
                     disabled={inquirySending}
                     style={{ backgroundColor: activeTheme.accent }}
-                    className="tactile-btn inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-semibold text-black hover:opacity-90 disabled:opacity-50 sm:text-sm"
+                    className="tactile-btn console-focus-ring inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-semibold text-black hover:opacity-90 disabled:opacity-50 sm:text-sm"
                   >
                     <Send className="h-3.5 w-3.5" />
                     {inquirySending ? 'Sending...' : 'Send Inquiry'}
@@ -749,8 +903,8 @@ export function PortfolioApp({
       </main>
 
       {/* COMMON FOOTER WITH SECRET 5-TAP DOT TRIGGER */}
-      <footer className="relative z-10 border-t border-white/[0.08] py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-zinc-500 sm:flex-row sm:px-6">
+      <footer className="console-hairline relative z-10 border-t py-8">
+        <div className="console-shell flex flex-col items-center justify-between gap-4 text-xs text-zinc-500 sm:flex-row">
           <div className="flex items-center gap-1.5">
             <span>
               © {new Date().getFullYear()} {settings.displayName} · {settings.domainLabel}
@@ -759,7 +913,7 @@ export function PortfolioApp({
               type="button"
               onClick={handleSecretDotClick}
               aria-label="Status indicator"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full focus:outline-none"
+              className="console-focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full"
             >
               <span className="h-2 w-2 rounded-full bg-zinc-700 transition-colors hover:bg-zinc-500" />
             </button>
@@ -769,7 +923,7 @@ export function PortfolioApp({
               href={settings.youtubeUrl}
               target="_blank"
               rel="noreferrer"
-              className="transition hover:text-zinc-300"
+              className="console-focus-ring transition hover:text-zinc-300"
             >
               YouTube
             </a>
@@ -777,7 +931,7 @@ export function PortfolioApp({
               href={settings.instagramUrl}
               target="_blank"
               rel="noreferrer"
-              className="transition hover:text-zinc-300"
+              className="console-focus-ring transition hover:text-zinc-300"
             >
               Instagram
             </a>
@@ -789,13 +943,13 @@ export function PortfolioApp({
       {lightboxProject && (
         <div
           onClick={() => setLightboxProject(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-xl"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3 backdrop-blur-xl sm:p-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="oled-card w-full max-w-4xl overflow-hidden rounded-2xl p-5"
+            className="oled-card max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-2xl p-4 sm:p-6"
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-semibold text-white">{lightboxProject.title}</h3>
                 <p className="font-mono text-[11px] text-zinc-400">
@@ -805,7 +959,8 @@ export function PortfolioApp({
               <button
                 type="button"
                 onClick={() => setLightboxProject(null)}
-                className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
+                aria-label="Close video lightbox"
+                className="console-focus-ring inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-white/10 p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -817,7 +972,7 @@ export function PortfolioApp({
                   href={lightboxProject.externalUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black"
+                  className="console-focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black"
                 >
                   Open Source Link <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -831,13 +986,13 @@ export function PortfolioApp({
       {figmaEmbedUrl && (
         <div
           onClick={() => setFigmaEmbedUrl(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-xl"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3 backdrop-blur-xl sm:p-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="oled-card flex h-[82vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl"
+            className="oled-card flex h-[84dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl"
           >
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5">
               <span className="inline-flex items-center gap-2 font-mono text-xs text-white">
                 <Sparkles className="h-3.5 w-3.5" style={{ color: activeTheme.accent }} />
                 Interactive Figma Prototype
@@ -845,7 +1000,8 @@ export function PortfolioApp({
               <button
                 type="button"
                 onClick={() => setFigmaEmbedUrl(null)}
-                className="rounded-lg p-1.5 text-zinc-400 hover:text-white"
+                aria-label="Close Figma prototype"
+                className="console-focus-ring inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-white/10 p-1.5 text-zinc-400 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>

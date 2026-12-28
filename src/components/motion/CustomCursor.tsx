@@ -30,8 +30,19 @@ export function CustomCursor({
       setActive(Boolean(target));
     };
 
+    const clear = () => {
+      setActive(false);
+      setLabel('');
+    };
+
     window.addEventListener('mousemove', move, { passive: true });
-    return () => window.removeEventListener('mousemove', move);
+    document.addEventListener('mouseleave', clear);
+    window.addEventListener('resize', clear);
+    return () => {
+      window.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseleave', clear);
+      window.removeEventListener('resize', clear);
+    };
   }, [enabled]);
 
   if (!enabled || isTouch) return null;

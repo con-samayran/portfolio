@@ -6,9 +6,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight,
   Download,
+  Eye,
   ExternalLink,
   Figma,
   FileText,
+  ScanLine,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -67,13 +69,57 @@ interface UiuxEditorialWorldProps {
 }
 
 const PROCESS_STEPS = [
-  'Discover & Research',
-  'Architecture & Flows',
-  'Wireframes',
-  'Design System',
-  'Hi-Fi Prototype',
-  'Ship & Measure',
+  {
+    title: 'Discover & Research',
+    focus: 'Contextual interviews, heuristic teardowns, and friction mapping before touching pixels.',
+  },
+  {
+    title: 'Architecture & Flows',
+    focus: 'Information hierarchy, edge-case states, and zero-dead-end navigation blueprints.',
+  },
+  {
+    title: 'Wireframes',
+    focus: 'Low-glare structural wireframes validating thumb zones and cognitive load early.',
+  },
+  {
+    title: 'Design System',
+    focus: 'Tokenized color, spacing, elevation, and responsive component primitives in Figma.',
+  },
+  {
+    title: 'Hi-Fi Prototype',
+    focus: 'Interactive spring-physics prototypes tested across real mobile and desktop viewports.',
+  },
+  {
+    title: 'Ship & Measure',
+    focus: 'Engineer-ready specs, QA polish, and post-launch retention and task-speed telemetry.',
+  },
 ];
+
+function getGridColumnsClass(count: number, isBento: boolean): string {
+  if (count <= 1) return 'grid grid-cols-1 gap-5';
+  if (count === 2) return 'grid grid-cols-1 gap-5 md:grid-cols-2';
+  if (count === 3 && !isBento) return 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3';
+  if (isBento) return 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3';
+  return 'grid grid-cols-1 gap-5 md:grid-cols-2';
+}
+
+function getCardSpanClass(
+  idx: number,
+  total: number,
+  featured: boolean,
+  isBento: boolean
+): string {
+  if (total === 3) {
+    // Tablet (md 2-col): first/featured spans 2 so row 2 has 2 equal cards (zero orphan)
+    // Desktop/Ultrawide (xl 3-col): all 3 sit cleanly side-by-side
+    if (idx === 0) return 'md:col-span-2 xl:col-span-1';
+    return '';
+  }
+  if (isBento && featured && total >= 4) {
+    return 'md:col-span-2';
+  }
+  return '';
+}
 
 function SpotlightBentoCard({
   children,
@@ -97,18 +143,17 @@ function SpotlightBentoCard({
         });
       }}
       onMouseLeave={() => setSpot((prev) => ({ ...prev, active: false }))}
-      className={`surface-card relative overflow-hidden p-6 ${className}`}
+      className={`surface-card relative overflow-hidden p-5 sm:p-6 ${className}`}
     >
-      {/* Subtle spotlight border/surface glow following cursor */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 transition-opacity duration-300"
         style={{
           opacity: spot.active ? 1 : 0,
-          background: `radial-gradient(280px circle at ${spot.x}px ${spot.y}px, ${accent}22, transparent 70%)`,
+          background: `radial-gradient(280px circle at ${spot.x}px ${spot.y}px, ${accent}20, transparent 70%)`,
         }}
       />
-      <div className="relative z-10">{children}</div>
+      <div className="relative z-10 h-full">{children}</div>
     </div>
   );
 }
@@ -126,6 +171,10 @@ export function UiuxEditorialWorld({
   onOpenFigma,
 }: UiuxEditorialWorldProps) {
   const [activeCaseStudy, setActiveCaseStudy] = useState<Project | null>(null);
+  const [globalXray, setGlobalXray] = useState(false);
+  const [cardXrayIds, setCardXrayIds] = useState<Record<string, boolean>>({});
+  const [selectedStep, setSelectedStep] = useState(0);
+
   const expId = activeExperienceOverride || experienceStudio.activeUiuxExperience;
   const expCfg = experienceStudio.experiences[expId];
   const reducedMotion =
@@ -133,10 +182,106 @@ export function UiuxEditorialWorld({
     expCfg.reducedMotionBehavior === 'off';
   const featuredProject = projects.find((p) => p.featured) || projects[0] || null;
 
+  function isCardXray(id: string): boolean {
+    return cardXrayIds[id] !== undefined ? cardXrayIds[id] : globalXray;
+  }
+
+  function toggleCardXray(id: string) {
+    setCardXrayIds((prev) => ({
+      ...prev,
+      [id]: !isCardXray(id),
+    }));
+  }
+
+  function handleGlobalXrayToggle() {
+    const allActive = projects.length > 0 && projects.every((p) => isCardXray(p.id));
+    setGlobalXray(!allActive);
+    setCardXrayIds({});
+  }
+
+  const stageDock = (
+    <div className="border-t border-white/15 bg-black/80 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-10">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-200">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{
+                backgroundColor: activeTheme.accent,
+                boxShadow: `0 0 10px ${activeTheme.accent}`,
+              }}
+            />
+            {tabContent.availabilityBadge}
+          </span>
+          <span className="hidden font-mono text-[10px] uppercase tracking-widest text-zinc-400 sm:inline">
+            SPEC · 12-COL FLUID
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleGlobalXrayToggle}
+            aria-pressed={globalXray}
+            data-cursor="X-RAY"
+            className={`console-focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-wider transition ${
+              globalXray
+                ? 'border-transparent text-black font-semibold'
+                : 'border-white/20 bg-white/[0.04] text-zinc-200 hover:border-white/40'
+            }`}
+            style={globalXray ? { backgroundColor: activeTheme.accent } : undefined}
+          >
+            <ScanLine className="h-3.5 w-3.5" />
+            <span>{globalXray ? 'X-Ray Spec: ON' : 'Inspect Blueprints'}</span>
+          </button>
+
+          <MagneticButton
+            href="#work"
+            dataCursor="VIEW"
+            style={{ backgroundColor: activeTheme.accent }}
+            className="tactile-btn console-focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold text-black hover:opacity-90"
+          >
+            Case Studies
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </MagneticButton>
+
+          {resume.fileUrl ? (
+            <MagneticButton
+              href={resume.fileUrl}
+              download={resume.fileType !== 'link' ? resume.fileName : undefined}
+              target="_blank"
+              rel="noreferrer"
+              onClick={onResumeDownload}
+              dataCursor="CV"
+              className="console-focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.05] px-4 py-1.5 text-xs font-medium text-white hover:border-white/40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Resume</span>
+            </MagneticButton>
+          ) : (
+            <MagneticButton
+              href="#contact"
+              dataCursor="HIRE"
+              className="console-focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.05] px-4 py-1.5 text-xs font-medium text-white hover:border-white/40"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>Request CV</span>
+            </MagneticButton>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const capColsClass =
+    tabContent.capabilities.length === 3
+      ? 'grid-cols-1 md:grid-cols-3'
+      : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4';
+
   return (
-    <div className="space-y-28">
-      {/* IMMERSIVE 3D UI/UX EXPERIENCE STAGE (Lazy-loaded per active theme only) */}
-      <section className="space-y-5">
+    <div className="space-y-16 sm:space-y-24">
+      {/* 00 / IMMERSIVE 3D UI/UX ATELIER STAGE */}
+      <section aria-label="UI/UX 3D Atelier Stage">
         {expId === 'digital-atelier' && (
           <DigitalAtelierScene
             themeConfig={expCfg}
@@ -148,6 +293,8 @@ export function UiuxEditorialWorld({
             bio={tabContent.bio}
             projects={projects}
             onSelectProject={setActiveCaseStudy}
+            accent={activeTheme.accent}
+            stageFooter={stageDock}
           />
         )}
         {expId === 'spatial-museum' && (
@@ -160,6 +307,8 @@ export function UiuxEditorialWorld({
             headline={tabContent.headline}
             projects={projects}
             onSelectProject={setActiveCaseStudy}
+            accent={activeTheme.accent}
+            stageFooter={stageDock}
           />
         )}
         {expId === 'living-matter' && (
@@ -172,6 +321,8 @@ export function UiuxEditorialWorld({
             headline={tabContent.headline}
             featuredProject={featuredProject}
             onSelectProject={setActiveCaseStudy}
+            accent={activeTheme.accent}
+            stageFooter={stageDock}
           />
         )}
         {expId === 'kinetic-monolith' && (
@@ -184,231 +335,285 @@ export function UiuxEditorialWorld({
             headline={tabContent.headline}
             projects={projects}
             onSelectProject={setActiveCaseStudy}
+            accent={activeTheme.accent}
+            stageFooter={stageDock}
           />
         )}
-
-        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-          <div className="theme-well inline-flex items-center gap-2.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-300">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{
-                backgroundColor: activeTheme.accent,
-                boxShadow: `0 0 10px ${activeTheme.accent}`,
-              }}
-            />
-            {tabContent.availabilityBadge}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <MagneticButton
-              href="#work"
-              dataCursor="VIEW"
-              style={{ backgroundColor: activeTheme.accent }}
-              className="tactile-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-black hover:opacity-90"
-            >
-              View Case Studies
-              <ArrowUpRight className="h-4 w-4" />
-            </MagneticButton>
-
-            {resume.fileUrl ? (
-              <MagneticButton
-                href={resume.fileUrl}
-                download={resume.fileType !== 'link' ? resume.fileName : undefined}
-                target="_blank"
-                rel="noreferrer"
-                onClick={onResumeDownload}
-                dataCursor="CV"
-                className="theme-btn-secondary tactile-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-white hover:opacity-90"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Download Resume
-              </MagneticButton>
-            ) : (
-              <MagneticButton
-                href="#contact"
-                dataCursor="HIRE"
-                className="theme-btn-secondary tactile-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-white hover:opacity-90"
-              >
-                <FileText className="h-3.5 w-3.5" />
-                Request Resume
-              </MagneticButton>
-            )}
-          </div>
-        </div>
       </section>
 
-      {/* STICKY RESUME DOWNLOAD BAR */}
-      <div className="fixed bottom-5 left-5 z-40 hidden sm:block">
-        {resume.fileUrl ? (
-          <MagneticButton
-            href={resume.fileUrl}
-            download={resume.fileType !== 'link' ? resume.fileName : undefined}
-            target="_blank"
-            rel="noreferrer"
-            onClick={onResumeDownload}
-            dataCursor="CV"
-            className="theme-well tactile-btn inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-white shadow-xl backdrop-blur-xl hover:border-white/30"
-          >
-            <Download className="h-3.5 w-3.5" style={{ color: activeTheme.accent }} />
-            <span>Resume PDF</span>
-          </MagneticButton>
-        ) : (
-          <MagneticButton
-            href="#contact"
-            dataCursor="HIRE"
-            className="theme-well tactile-btn inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-white shadow-xl backdrop-blur-xl hover:border-white/30"
-          >
-            <FileText className="h-3.5 w-3.5" style={{ color: activeTheme.accent }} />
-            <span>Hire / Request CV</span>
-          </MagneticButton>
-        )}
-      </div>
-
-      {/* IMPACT METRICS BAR */}
+      {/* 01 / IMPACT TELEMETRY LEDGER */}
       {tabContent.impactMetrics && tabContent.impactMetrics.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="grid grid-cols-2 gap-4 sm:grid-cols-4"
-        >
-          {tabContent.impactMetrics.map((m) => (
-            <div key={m.label} className="surface-card p-5">
-              <p
-                className="text-2xl font-bold tracking-tight sm:text-3xl"
-                style={{ color: activeTheme.accent }}
-              >
-                {m.value}
-              </p>
-              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-                {m.label}
-              </p>
-            </div>
-          ))}
-        </motion.div>
+        <section aria-label="Impact metrics">
+          <div className="console-hairline grid grid-cols-2 divide-x divide-y border sm:grid-cols-4 sm:divide-y-0">
+            {tabContent.impactMetrics.map((m, idx) => (
+              <div key={m.label} className="console-hairline p-4 sm:p-6 lg:p-7">
+                <span className="block font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500">
+                  METRIC 0{idx + 1}
+                </span>
+                <p
+                  className="mt-2 font-mono text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl"
+                  style={{ color: activeTheme.accent }}
+                >
+                  {m.value}
+                </p>
+                <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                  {m.label}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
-      {/* CASE STUDIES (Staggered Entrance + layoutId Expandable Drawer/Modal) */}
-      <section id="work">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+      {/* 02 / SELECTED CASE STUDIES (Specimen & X-Ray Blueprint Toggle) */}
+      <section id="work" className="space-y-8">
+        <div className="console-hairline flex flex-wrap items-end justify-between gap-4 border-b pb-5">
           <div>
             <p
-              className="font-mono text-[11px] font-medium uppercase tracking-[0.2em]"
+              className="font-mono text-[11px] font-medium uppercase tracking-[0.22em]"
               style={{ color: activeTheme.accent }}
             >
-              01 / Selected Case Studies
+              02 / Selected Case Studies
             </p>
-            <h2 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-4xl">
-              Product Thinking &amp; Systems ({projects.length})
+            <h2 className="console-section-title mt-1.5 font-semibold">
+              Product Systems &amp; Interfaces ({projects.length})
             </h2>
           </div>
-          <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
-            CLICK ANY CARD TO EXPAND CASE STUDY
-          </span>
-        </div>
 
-        <div className={isBento ? 'bento-grid' : 'grid gap-6 md:grid-cols-2'}>
-          {projects.map((project, idx) => (
-            <motion.article
-              key={project.id}
-              layoutId={`case-card-${project.id}`}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{
-                duration: 0.55,
-                delay: idx * 0.07,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              onClick={() => setActiveCaseStudy(project)}
-              data-cursor="VIEW"
-              className={`surface-card group flex h-full cursor-pointer flex-col justify-between p-5 sm:p-6 ${
-                isBento && project.featured ? 'bento-span-featured' : ''
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleGlobalXrayToggle}
+              aria-pressed={globalXray}
+              data-cursor="X-RAY"
+              className={`theme-well console-focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-wider transition ${
+                globalXray ? 'theme-pill-active font-semibold' : 'text-zinc-300'
               }`}
             >
-              <div>
-                <MediaRenderer project={project} />
+              <ScanLine className="h-3.5 w-3.5" />
+              <span>{globalXray ? 'Viewing X-Ray Specs' : 'Toggle All X-Ray Specs'}</span>
+            </button>
+          </div>
+        </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                  <span className="theme-well rounded-md px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-zinc-300">
-                    {project.toolTag}
-                  </span>
-                  <div className="flex items-center gap-2">
+        <div className={getGridColumnsClass(projects.length, isBento)}>
+          {projects.map((project, idx) => {
+            const xrayActive = isCardXray(project.id);
+            const spanClass = getCardSpanClass(
+              idx,
+              projects.length,
+              project.featured,
+              isBento
+            );
+
+            return (
+              <motion.article
+                key={project.id}
+                layoutId={`case-card-${project.id}`}
+                initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.05 }}
+                transition={{
+                  duration: reducedMotion ? 0 : 0.4,
+                  delay: reducedMotion ? 0 : idx * 0.05,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                onClick={() => setActiveCaseStudy(project)}
+                data-cursor="VIEW"
+                className={`surface-card group flex h-full cursor-pointer flex-col justify-between p-5 sm:p-6 ${spanClass}`}
+              >
+                <div>
+                  {/* Card Top Specimen Control Strip */}
+                  <div className="mb-3.5 flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">
+                      SPECIMEN 0{idx + 1} · {project.clientYear}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleCardXray(project.id);
+                      }}
+                      aria-pressed={xrayActive}
+                      data-cursor="X-RAY"
+                      className={`console-focus-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-wider transition ${
+                        xrayActive
+                          ? 'border-transparent text-black font-semibold'
+                          : 'theme-well text-zinc-300 hover:border-white/35'
+                      }`}
+                      style={xrayActive ? { backgroundColor: activeTheme.accent } : undefined}
+                    >
+                      {xrayActive ? (
+                        <>
+                          <Eye className="h-3 w-3" />
+                          <span>Visual</span>
+                        </>
+                      ) : (
+                        <>
+                          <ScanLine className="h-3 w-3" />
+                          <span>X-Ray Spec</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Visual Specimen OR Annotated X-Ray Blueprint */}
+                  {xrayActive ? (
+                    <div className="xray-blueprint-grid console-hairline flex aspect-video w-full flex-col justify-between overflow-y-auto rounded-xl border bg-black/75 p-4 text-left">
+                      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                        <span
+                          className="font-mono text-[10px] font-semibold uppercase tracking-widest"
+                          style={{ color: activeTheme.accent }}
+                        >
+                          ARCHITECTURE SPEC // {project.toolTag}
+                        </span>
+                        {project.metrics && (
+                          <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-white">
+                            {project.metrics}
+                          </span>
+                        )}
+                      </div>
+                      <div className="my-auto grid gap-2 py-2 text-[11px] leading-snug">
+                        <div>
+                          <span className="font-mono text-[9px] uppercase tracking-wider text-zinc-500">
+                            01 PROBLEM
+                          </span>
+                          <p className="mt-0.5 text-zinc-200 line-clamp-2">
+                            {project.problem || 'Reducing user friction across dense multi-screen workflows.'}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="font-mono text-[9px] uppercase tracking-wider text-zinc-500">
+                            02 PROCESS
+                          </span>
+                          <p className="mt-0.5 text-zinc-300 line-clamp-2">
+                            {project.process || 'Wireframes, tokenized UI system, and interactive Figma testing.'}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="font-mono text-[9px] uppercase tracking-wider text-zinc-500">
+                            03 OUTCOME
+                          </span>
+                          <p className="mt-0.5 font-medium text-white line-clamp-2">
+                            {project.outcome || 'Delivered high-contrast production system with measurable gains.'}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between border-t border-white/10 pt-2 font-mono text-[9px] uppercase text-zinc-400">
+                        <span>CLICK CARD FOR FULL DOSSIER</span>
+                        {project.figmaUrl && (
+                          <span style={{ color: activeTheme.accent }}>FIGMA READY ↗</span>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <MediaRenderer project={project} accent={activeTheme.accent} />
+                  )}
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <span className="theme-well rounded-md px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-zinc-300">
+                      {project.toolTag}
+                    </span>
                     {project.metrics && (
                       <span
-                        className="rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold text-black"
+                        className="rounded-md px-2.5 py-0.5 font-mono text-[10px] font-semibold text-black"
                         style={{ backgroundColor: activeTheme.accent }}
                       >
                         {project.metrics}
                       </span>
                     )}
-                    <span className="font-mono text-[11px] text-zinc-500">
-                      {project.clientYear}
-                    </span>
                   </div>
+
+                  <h3 className="mt-3.5 text-xl font-semibold tracking-tight sm:text-2xl">
+                    {project.title}
+                  </h3>
+                  <p className="mt-1.5 max-w-[60ch] text-xs leading-relaxed text-zinc-400 sm:text-sm">
+                    {project.description}
+                  </p>
                 </div>
 
-                <h3 className="mt-3.5 text-xl font-semibold tracking-tight">
-                  {project.title}
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-400 sm:text-sm">
-                  {project.description}
-                </p>
-              </div>
-
-              <div className="mt-5 flex items-center justify-between border-t border-white/[0.08] pt-4 text-xs">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
-                  {project.featured ? 'Featured Case Study' : 'Case Study'}
-                </span>
-                <span
-                  className="inline-flex items-center gap-1 font-mono text-[11px] font-medium"
-                  style={{ color: activeTheme.accent }}
-                >
-                  Open Breakdown <ArrowUpRight className="h-3.5 w-3.5" />
-                </span>
-              </div>
-            </motion.article>
-          ))}
+                <div className="console-hairline mt-5 flex items-center justify-between border-t pt-4 text-xs">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                    {project.featured ? 'Featured System' : 'Case Study'}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1 font-mono text-[11px] font-medium"
+                    style={{ color: activeTheme.accent }}
+                  >
+                    Open Dossier <ArrowUpRight className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </motion.article>
+            );
+          })}
         </div>
       </section>
 
-      {/* BENTO SKILLS/TOOLS WITH SPOTLIGHT BORDER GLOW + 6-STEP PROCESS */}
-      <section id="capabilities" className="space-y-12">
-        <div>
-          <p
-            className="font-mono text-[11px] font-medium uppercase tracking-[0.2em]"
-            style={{ color: activeTheme.accent }}
-          >
-            02 / Capabilities &amp; Bento Stack
-          </p>
-          <h2 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
-            Systematic Craft &amp; Tooling
-          </h2>
+      {/* 03 / SYSTEMATIC CRAFT, INTERACTIVE PROCESS RULER & TOOL MATRIX */}
+      <section id="capabilities" className="space-y-10">
+        <div className="console-hairline flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+          <div>
+            <p
+              className="font-mono text-[11px] font-medium uppercase tracking-[0.22em]"
+              style={{ color: activeTheme.accent }}
+            >
+              03 / Craft Architecture &amp; Stack
+            </p>
+            <h2 className="console-section-title mt-1.5 font-semibold">
+              Design Process &amp; Capabilities
+            </h2>
+          </div>
+          <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+            SELECT A STAGE TO INSPECT FOCUS
+          </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {PROCESS_STEPS.map((step, i) => (
-            <div key={step} className="surface-card p-4">
+        {/* Interactive 6-Step Process Ruler */}
+        <div className="console-hairline overflow-hidden border">
+          <div className="console-hairline grid grid-cols-2 divide-x divide-y sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+            {PROCESS_STEPS.map((step, i) => {
+              const active = selectedStep === i;
+              return (
+                <button
+                  key={step.title}
+                  type="button"
+                  onClick={() => setSelectedStep(i)}
+                  className={`console-hairline console-focus-ring flex min-h-[76px] flex-col justify-between p-4 text-left transition ${
+                    active ? 'bg-white/[0.06]' : 'hover:bg-white/[0.02]'
+                  }`}
+                >
+                  <span
+                    className="font-mono text-[10px] font-semibold"
+                    style={{ color: active ? activeTheme.accent : '#71717a' }}
+                  >
+                    0{i + 1}
+                  </span>
+                  <span className="mt-2 text-xs font-semibold leading-snug">{step.title}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="console-hairline flex flex-wrap items-center justify-between gap-3 border-t bg-white/[0.02] px-4 py-3 sm:px-6">
+            <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: activeTheme.accent }}>
+              STAGE 0{selectedStep + 1} · {PROCESS_STEPS[selectedStep].title}
+            </span>
+            <p className="text-xs text-zinc-300 sm:text-sm">
+              {PROCESS_STEPS[selectedStep].focus}
+            </p>
+          </div>
+        </div>
+
+        {/* Balanced Capability Matrix (Zero Orphan Gaps) */}
+        <div className={`grid gap-4 ${capColsClass}`}>
+          {tabContent.capabilities.map((cap, idx) => (
+            <SpotlightBentoCard key={cap.title} accent={activeTheme.accent}>
               <span
-                className="block font-mono text-[10px] font-semibold"
+                className="font-mono text-[10px] uppercase tracking-widest"
                 style={{ color: activeTheme.accent }}
               >
-                0{i + 1}
+                CAP 0{idx + 1}
               </span>
-              <p className="mt-3 text-xs font-semibold">{step}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {tabContent.capabilities.map((cap, i) => (
-            <SpotlightBentoCard
-              key={cap.title}
-              accent={activeTheme.accent}
-              className={i === 0 ? 'lg:col-span-2' : ''}
-            >
-              <h3 className="text-base font-semibold">{cap.title}</h3>
+              <h3 className="mt-2 text-base font-semibold">{cap.title}</h3>
               <p className="mt-2 text-xs leading-relaxed text-zinc-400 sm:text-sm">
                 {cap.detail}
               </p>
@@ -416,9 +621,10 @@ export function UiuxEditorialWorld({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Tools Matrix */}
+        <div className="console-hairline flex flex-wrap items-center gap-2 border-t pt-6">
           <span className="mr-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
-            Tools Matrix:
+            Tools &amp; Systems:
           </span>
           {tabContent.tools.map((tool) => (
             <span
@@ -439,12 +645,12 @@ export function UiuxEditorialWorld({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setActiveCaseStudy(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xl"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 backdrop-blur-xl sm:p-6"
           >
             <motion.div
               layoutId={`case-card-${activeCaseStudy.id}`}
               onClick={(e) => e.stopPropagation()}
-              className="oled-card max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl p-6 sm:p-8"
+              className="oled-card max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl p-5 sm:p-8"
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -472,14 +678,15 @@ export function UiuxEditorialWorld({
                 <button
                   type="button"
                   onClick={() => setActiveCaseStudy(null)}
-                  className="rounded-lg border border-white/10 p-2 text-zinc-400 hover:text-white"
+                  aria-label="Close case study"
+                  className="console-focus-ring inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-white/10 p-2 text-zinc-400 hover:text-white"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="mt-5">
-                <MediaRenderer project={activeCaseStudy} />
+                <MediaRenderer project={activeCaseStudy} accent={activeTheme.accent} />
               </div>
 
               <p className="mt-5 text-sm leading-relaxed text-zinc-300">
@@ -526,7 +733,7 @@ export function UiuxEditorialWorld({
                       onOpenFigma(url);
                     }}
                     style={{ backgroundColor: activeTheme.accent }}
-                    className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-black"
+                    className="console-focus-ring inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-black"
                   >
                     <Figma className="h-3.5 w-3.5" />
                     Interactive Figma Prototype
@@ -537,7 +744,7 @@ export function UiuxEditorialWorld({
                     href={activeCaseStudy.externalUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2 text-xs font-medium text-white hover:bg-white/10"
+                    className="console-focus-ring inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2 text-xs font-medium text-white hover:bg-white/10"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     Open Case Link <ExternalLink className="h-3.5 w-3.5" />

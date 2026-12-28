@@ -15,6 +15,8 @@ interface LivingMatterSceneProps {
   headline: string;
   featuredProject: Project | null;
   onSelectProject: (project: Project) => void;
+  accent?: string;
+  stageFooter?: React.ReactNode;
 }
 
 export function LivingMatterScene({
@@ -26,6 +28,8 @@ export function LivingMatterScene({
   headline,
   featuredProject,
   onSelectProject,
+  accent = '#a78bfa',
+  stageFooter,
 }: LivingMatterSceneProps) {
   const [splitActive, setSplitActive] = useState(false);
 
@@ -153,48 +157,66 @@ export function LivingMatterScene({
   );
 
   return (
-    <div className="webgl-stage-dark relative h-[76vh] min-h-[560px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#060609]">
-      <SceneHost
-        setup={setup}
-        renderQuality={themeConfig.renderQuality}
-        performanceMode={performanceMode}
-        mobileQualityMode={mobileQualityMode}
-        reducedMotion={reducedMotion}
-        fallback={
-          <div className="flex h-full items-center justify-center p-10 text-sm text-zinc-400">
-            Living Matter shader fallback active.
-          </div>
-        }
-        dataCursor={splitActive ? 'COALESCE' : 'STRETCH / SPLIT'}
-        className="absolute inset-0 h-full w-full"
+    <div className="webgl-stage-dark console-hairline relative flex w-full flex-col overflow-hidden border bg-[#060609] md:min-h-[clamp(520px,70svh,780px)] md:justify-between">
+      <div className="relative h-[36svh] min-h-[220px] max-h-[300px] w-full shrink-0 md:absolute md:inset-0 md:h-full md:max-h-none">
+        <SceneHost
+          setup={setup}
+          renderQuality={themeConfig.renderQuality}
+          performanceMode={performanceMode}
+          mobileQualityMode={mobileQualityMode}
+          reducedMotion={reducedMotion}
+          fallback={
+            <div className="flex h-full items-center justify-center p-8 text-sm text-zinc-400">
+              Living Matter shader fallback active.
+            </div>
+          }
+          dataCursor={splitActive ? 'COALESCE' : 'STRETCH / SPLIT'}
+          className="h-full w-full"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#060609] to-transparent md:hidden"
+        />
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 hidden md:block"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(6,6,9,0.92) 0%, rgba(6,6,9,0.7) 42%, rgba(6,6,9,0.12) 74%, transparent 100%)',
+        }}
       />
 
-      <div className="pointer-events-none relative z-10 flex h-full flex-col justify-between p-6 sm:p-12">
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.26em] text-zinc-300">
+      <div className="pointer-events-none relative z-10 flex flex-1 flex-col justify-between gap-6 p-4 sm:p-8 lg:p-12">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-zinc-300">
             {displayName} · LIVING MATTER
           </span>
-          <span className="rounded-full border border-white/10 bg-black/60 px-3 py-1 font-mono text-[10px] text-zinc-400">
+          <span
+            className="rounded-full border border-white/15 bg-black/70 px-3 py-1 font-mono text-[10px] text-zinc-300"
+            style={{ borderColor: `${accent}44` }}
+          >
             {splitActive ? 'ORBITAL MITOSIS · CLICK TO COALESCE' : 'DRAG TO STRETCH · CLICK TO SPLIT'}
           </span>
         </div>
 
-        <div className="max-w-lg space-y-4">
-          <h1 className="text-4xl font-bold leading-[1.02] tracking-tight text-white sm:text-5xl">
-            {headline}
-          </h1>
+        <div className="my-auto max-w-xl space-y-4">
+          <h1 className="console-display font-bold text-white">{headline}</h1>
           {splitActive && featuredProject && (
             <button
               type="button"
               onClick={() => onSelectProject(featuredProject)}
               data-cursor="VIEW"
-              className="pointer-events-auto rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-black hover:bg-zinc-200"
+              className="pointer-events-auto console-focus-ring min-h-[42px] rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-black hover:bg-zinc-200"
             >
               Inspect Case Study: {featuredProject.title}
             </button>
           )}
         </div>
       </div>
+
+      {stageFooter && <div className="relative z-20">{stageFooter}</div>}
     </div>
   );
 }
