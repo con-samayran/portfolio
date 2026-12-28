@@ -41,11 +41,12 @@ export function AnamorphicNoirScene({
       const ambient = new THREE.AmbientLight(0xffffff, 0.18);
       scene.add(ambient);
 
-      const spot = new THREE.SpotLight(0xdbeafe, 65, 24, Math.PI / 3.5, 0.6);
+      const spot = new THREE.SpotLight(0xfff1d6, 65, 24, Math.PI / 3.5, 0.6);
       spot.position.set(4, 4, 5);
       scene.add(spot);
 
-      const rim = new THREE.DirectionalLight(0xa8d8ff, 2.2);
+      const accentColor = new THREE.Color(accent || '#f59e0b');
+      const rim = new THREE.DirectionalLight(accentColor, 2.2);
       rim.position.set(-5, -2, -3);
       scene.add(rim);
 
@@ -88,7 +89,10 @@ export function AnamorphicNoirScene({
 
       // Horizontal Anamorphic Flare Streak Shader Plane
       const streakGeo = new THREE.PlaneGeometry(7.2, 0.42);
-      const streakUniforms = { uIntensity: { value: 0.35 } };
+      const streakUniforms = {
+        uIntensity: { value: 0.38 },
+        uColor: { value: new THREE.Color(accent || '#f59e0b') },
+      };
       const streakMat = new THREE.ShaderMaterial({
         uniforms: streakUniforms,
         transparent: true,
@@ -104,11 +108,12 @@ export function AnamorphicNoirScene({
         fragmentShader: `
           varying vec2 vUv;
           uniform float uIntensity;
+          uniform vec3 uColor;
           void main() {
             float hx = exp(-abs(vUv.x - 0.5) * 4.5);
             float vy = exp(-abs(vUv.y - 0.5) * 14.0);
             float alpha = hx * vy * uIntensity;
-            gl_FragColor = vec4(0.66, 0.85, 1.0, alpha);
+            gl_FragColor = vec4(uColor, alpha);
           }
         `,
       });
@@ -157,7 +162,7 @@ export function AnamorphicNoirScene({
         },
       };
     },
-    [themeConfig.interactionIntensity]
+    [themeConfig.interactionIntensity, accent]
   );
 
   return (

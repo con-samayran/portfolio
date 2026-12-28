@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   BookmarkPlus,
   ChevronDown,
@@ -40,6 +40,7 @@ interface ThemePanelEditorProps {
   theme: ViewThemeConfig | undefined;
   customPresets: CustomThemePreset[];
   onChange: (nextTheme: ViewThemeConfig) => void;
+  onPreviewOnly?: (nextTheme: ViewThemeConfig) => void;
   onSaveCustomPreset: (name: string, config: ViewThemeConfig) => void;
   onDeleteCustomPreset: (id: string) => void;
 }
@@ -140,6 +141,7 @@ export function ThemePanelEditor({
   theme,
   customPresets,
   onChange,
+  onPreviewOnly,
   onSaveCustomPreset,
   onDeleteCustomPreset,
 }: ThemePanelEditorProps) {
@@ -150,20 +152,15 @@ export function ThemePanelEditor({
   const [aiOpen, setAiOpen] = useState(false);
   const [presetNameInput, setPresetNameInput] = useState('');
 
-  // Optional Gemini AI Theme Generator state (key stored only in browser localStorage)
-  const [geminiKey, setGeminiKey] = useState('');
+  // Server-side Gemini AI Theme Generator state (credentials stay server-side)
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('samayran_gemini_api_key');
-      if (saved) setGeminiKey(saved);
-    } catch {
-      // Ignore storage access errors
-    }
-  }, []);
+  const [aiStatus, setAiStatus] = useState('');
+  const [aiGenerated, setAiGenerated] = useState<{
+    theme: ViewThemeConfig;
+    model: string;
+  } | null>(null);
 
   const current = normalizeViewTheme(theme, tabKey);
   const tabCustomPresets = customPresets.filter((p) => p.tab === tabKey);
@@ -174,82 +171,42 @@ export function ThemePanelEditor({
   });
 
   async function handleGenerateAiTheme() {
-    if (!geminiKey.trim() || !aiPrompt.trim()) {
-      setAiError('Enter your Gemini API key and a vibe description.');
+    if (!aiPrompt.trim()) {
+      setAiError('Enter a theme description prompt first.');
       return;
     }
     setAiError('');
+    setAiStatus('');
     setAiLoading(true);
     try {
-      try {
-        localStorage.setItem('samayran_gemini_api_key', geminiKey.trim());
-      } catch {
-        // Ignore
-      }
-
-      const systemInstruction = `Return ONLY valid JSON matching this TypeScript shape (no markdown):
-{
-  "preset": "master-editorial" | "oled-minimal" | "glassmorphism" | "liquid-glass" | "neumorphism" | "kodak" | "neo-brutalism" | "cyberpunk" | "retro-crt" | "y2k-chrome" | "synthwave" | "swiss-editorial" | "terminal-matrix",
-  "surfaceStyle": "glassmorphism" | "neumorphism" | "claymorphism" | "skeuomorphism" | "flat" | "material" | "neo-brutalism" | "minimalism" | "aurora" | "liquid" | "holographic" | "bento",
-  "bentoLayout": boolean,
-  "accent": "#hex",
-  "bgColor": "#hex",
-  "surfaceColor": "#hex",
-  "textColor": "#hex",
-  "blur": number (0-40),
-  "shadowDepth": number (0-100),
-  "borderWidth": number (0-4),
-  "borderOpacity": number (0-100),
-  "bgTransparency": number (0-100),
-  "radiusPx": number (0-32),
-  "grain": number (0-35),
-  "glow": boolean,
-  "grainEnabled": boolean,
-  "scanlines": boolean,
-  "gridBg": boolean,
-  "filmStrip": boolean,
-  "cursorGlow": boolean,
-  "customCursor": boolean,
-  "glassBlur": boolean,
-  "motion": "off" | "calm" | "dynamic",
-  "font": "syne-jakarta" | "space-inter" | "modern-sans" | "editorial-serif" | "brutalist-display" | "tech-mono",
-  "shadows": boolean
-}`;
-
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-          geminiKey.trim()
-        )}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    text: `${systemInstruction}\n\nDesign a theme for "${title}" matching: "${aiPrompt.trim()}"`,
-                  },
-                ],
-              },
-            ],
-            generationConfig: { responseMimeType: 'application/json' },
-          }),
-        }
-      );
-
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 120)}`);
-      }
+      const res = await fetch('/api/ai/theme', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: aiPrompt.trim(),
+          tabKey,
+          title,
+        }),
+      });
 
       const data = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
+        theme?: ViewThemeConfig;
+        model?: string;
+        error?: string;
       };
-      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const cleaned = rawText.replace(/```json|```/g, '').trim();
-      const parsed = JSON.parse(cleaned) as Partial<ViewThemeConfig>;
-      onChange(normalizeViewTheme(parsed, tabKey));
+
+      if (!res.ok || !data.theme) {
+        throw new Error(data.error || `Gemini API request failed (${res.status}).`);
+      }
+
+      const normalized = normalizeViewTheme(data.theme, tabKey);
+      setAiGenerated({ theme: normalized, model: data.model || 'gemini' });
+      if (onPreviewOnly) {
+        onPreviewOnly(normalized);
+        setAiStatus(`Generated with ${data.model || 'Gemini'} and previewed live. Click Apply & Save to persist.`);
+      } else {
+        setAiStatus(`Generated with ${data.model || 'Gemini'}. Preview or Apply & Save below.`);
+      }
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'Failed to generate AI theme.');
     } finally {
@@ -774,16 +731,16 @@ export function ThemePanelEditor({
         )}
       </div>
 
-      {/* Optional Gemini AI Theme Generator */}
+      {/* Server-Side Gemini AI Theme Generator */}
       <div className="border-t border-white/10 pt-3">
         <button
           type="button"
           onClick={() => setAiOpen(!aiOpen)}
-          className="flex w-full items-center justify-between text-xs font-medium text-zinc-300 hover:text-white"
+          className="flex min-h-[38px] w-full items-center justify-between text-xs font-medium text-zinc-300 hover:text-white"
         >
           <span className="inline-flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-            Generate Theme with AI (Optional Gemini Key)
+            Generate Theme with AI (Server-Side Gemini)
           </span>
           {aiOpen ? (
             <ChevronUp className="h-4 w-4 text-zinc-500" />
@@ -793,31 +750,108 @@ export function ThemePanelEditor({
         </button>
 
         {aiOpen && (
-          <div className="mt-3 space-y-2.5 rounded-xl border border-white/10 bg-black/60 p-3">
-            <input
-              type="password"
-              value={geminiKey}
-              onChange={(e) => setGeminiKey(e.target.value)}
-              placeholder="Paste your Gemini API Key (stored locally in browser only)"
-              className="w-full rounded-lg border border-white/10 bg-black px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-white/30"
-            />
-            <div className="flex gap-2">
+          <div className="mt-3 space-y-3 rounded-xl border border-white/10 bg-black/60 p-3">
+            <p className="text-[10px] leading-relaxed text-zinc-400">
+              Uses your server-side <code className="text-zinc-200">GEMINI_API_KEY</code> environment variable. Credentials are never exposed to the browser.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
-                placeholder='Describe vibe (e.g. "fluffy claymorphism" or "aurora glass")'
-                className="flex-1 rounded-lg border border-white/10 bg-black px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-white/30"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleGenerateAiTheme();
+                  }
+                }}
+                placeholder='Describe vibe (e.g. "obsidian cinema amber" or "swiss alabaster")'
+                className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-white/10 bg-black px-3 py-1.5 text-xs text-white outline-none focus:border-white/30"
               />
               <button
                 type="button"
                 disabled={aiLoading}
                 onClick={handleGenerateAiTheme}
-                className="rounded-lg bg-white px-3 py-1.5 text-[11px] font-semibold text-black hover:bg-zinc-200 disabled:opacity-50"
+                className="min-h-[40px] shrink-0 rounded-lg bg-white px-4 py-1.5 text-xs font-semibold text-black hover:bg-zinc-200 disabled:opacity-50"
               >
-                {aiLoading ? 'Generating...' : 'Preview'}
+                {aiLoading ? 'Generating...' : 'Generate'}
               </button>
             </div>
-            {aiError && <p className="text-[11px] text-red-400">{aiError}</p>}
+
+            {aiError && (
+              <p className="rounded-lg border border-red-500/25 bg-red-500/10 px-2.5 py-2 text-[11px] text-red-300">
+                {aiError}
+              </p>
+            )}
+
+            {aiStatus && (
+              <p className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-2 text-[11px] text-emerald-300">
+                {aiStatus}
+              </p>
+            )}
+
+            {aiGenerated && (
+              <div className="space-y-2.5 rounded-lg border border-white/15 bg-white/[0.03] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {[
+                      aiGenerated.theme.bgColor,
+                      aiGenerated.theme.surfaceColor,
+                      aiGenerated.theme.accent,
+                      aiGenerated.theme.textColor,
+                    ].map((hex, idx) => (
+                      <span
+                        key={idx}
+                        title={hex}
+                        className="h-4 w-4 rounded-full border border-white/25"
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                    <span className="font-mono text-[10px] text-zinc-300">
+                      {aiGenerated.theme.surfaceStyle} · {aiGenerated.theme.polarity}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[9px] text-zinc-500">
+                    {aiGenerated.model}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {onPreviewOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onPreviewOnly(aiGenerated.theme);
+                        setAiStatus('Preview applied live on page (not saved yet).');
+                      }}
+                      className="min-h-[36px] rounded-lg border border-white/20 bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-white hover:bg-white/15"
+                    >
+                      Preview Live
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChange(aiGenerated.theme);
+                      setAiStatus('Generated theme applied & saved to database!');
+                    }}
+                    className="min-h-[36px] rounded-lg bg-white px-3 py-1 text-[11px] font-semibold text-black hover:bg-zinc-200"
+                  >
+                    Apply &amp; Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const label = aiPrompt.trim().slice(0, 28) || 'AI Theme';
+                      onSaveCustomPreset(label, aiGenerated.theme);
+                      setAiStatus(`Saved "${label}" to custom presets!`);
+                    }}
+                    className="min-h-[36px] rounded-lg border border-white/15 px-3 py-1 text-[11px] text-zinc-300 hover:text-white"
+                  >
+                    Save as Preset
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

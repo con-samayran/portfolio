@@ -131,6 +131,25 @@ export interface CustomThemePreset {
   config: ViewThemeConfig;
 }
 
+export interface SmartphoneMediaItem {
+  id: string;
+  type: 'image' | 'video';
+  url: string;
+  title?: string;
+  enabled: boolean;
+  featured: boolean;
+  sortOrder: number;
+}
+
+export interface ProjectDeviceMedia {
+  id: string;
+  url: string;
+  caption?: string;
+  enabled: boolean;
+  isDefault?: boolean;
+  sortOrder: number;
+}
+
 export type MediaType = 'image' | 'video' | 'embed' | 'none';
 
 export interface Project {
@@ -142,18 +161,33 @@ export interface Project {
   clientYear: string;
   mediaUrl: string;
   mediaType: MediaType;
+  thumbnailUrl?: string;
   externalUrl?: string;
-  // UI/UX Case Study fields
+  // UI/UX Case Study & Web/Mobile Preview fields
   problem?: string;
   process?: string;
   outcome?: string;
   metrics?: string;
   figmaUrl?: string;
-  // Video Editing fields
+  desktopPreviewEnabled?: boolean;
+  mobilePreviewEnabled?: boolean;
+  defaultPreviewDevice?: 'web' | 'mobile';
+  desktopScreenshots?: ProjectDeviceMedia[];
+  mobileScreenshots?: ProjectDeviceMedia[];
+  // Video Editing & Before/After Color Grading fields
   aspectRatio?: '16:9' | '9:16';
   duration?: string;
   role?: string;
   colorGradeNote?: string;
+  comparisonEnabled?: boolean;
+  comparisonTitle?: string;
+  comparisonDescription?: string;
+  comparisonTool?: string;
+  beforeImageUrl?: string;
+  afterImageUrl?: string;
+  beforeLabel?: string;
+  afterLabel?: string;
+  comparisonMeta?: string;
   featured: boolean;
   visible: boolean;
   sortOrder: number;
@@ -182,15 +216,19 @@ export interface TabContent {
 export interface SiteSettings {
   displayName: string;
   domainLabel: string;
+  showDomainLabel?: boolean;
   defaultTab: PortfolioTab;
   seoTitle: string;
   seoDescription: string;
   aboutBio: string;
   youtubeHandle: string;
   youtubeUrl: string;
+  showYoutubeLink?: boolean;
   instagramHandle: string;
   instagramUrl: string;
+  showInstagramLink?: boolean;
   email: string;
+  uiuxHeroMedia?: SmartphoneMediaItem[];
   themes: {
     uiux: ViewThemeConfig;
     video: ViewThemeConfig;

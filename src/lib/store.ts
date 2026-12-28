@@ -25,6 +25,10 @@ function withNormalizedThemes(s: SiteSettings): SiteSettings {
   return {
     ...SEED_SETTINGS,
     ...s,
+    showDomainLabel: s.showDomainLabel ?? true,
+    showYoutubeLink: s.showYoutubeLink ?? true,
+    showInstagramLink: s.showInstagramLink ?? true,
+    uiuxHeroMedia: Array.isArray(s.uiuxHeroMedia) ? s.uiuxHeroMedia : [],
     customPresets: Array.isArray(s.customPresets) ? s.customPresets : [],
     experienceStudio: normalizeExperienceStudio(s.experienceStudio),
     uiux: {
@@ -39,6 +43,75 @@ function withNormalizedThemes(s: SiteSettings): SiteSettings {
       uiux: normalizeViewTheme(s.themes?.uiux, 'uiux'),
       video: normalizeViewTheme(s.themes?.video, 'video'),
     },
+  };
+}
+
+function normalizeProject(raw: Partial<Project> & Record<string, unknown>): Project {
+  const desktopScreenshots = Array.isArray(raw.desktopScreenshots)
+    ? raw.desktopScreenshots
+    : Array.isArray(raw.desktop_screenshots)
+    ? (raw.desktop_screenshots as Project['desktopScreenshots'])
+    : [];
+  const mobileScreenshots = Array.isArray(raw.mobileScreenshots)
+    ? raw.mobileScreenshots
+    : Array.isArray(raw.mobile_screenshots)
+    ? (raw.mobile_screenshots as Project['mobileScreenshots'])
+    : [];
+
+  return {
+    id: String(raw.id || ''),
+    category: raw.category === 'video' ? 'video' : 'uiux',
+    title: String(raw.title || ''),
+    description: String(raw.description || ''),
+    toolTag: String(raw.toolTag ?? raw.tool_tag ?? ''),
+    clientYear: String(raw.clientYear ?? raw.client_year ?? ''),
+    mediaUrl: String(raw.mediaUrl ?? raw.media_url ?? ''),
+    mediaType: (raw.mediaType ?? raw.media_type ?? 'none') as Project['mediaType'],
+    thumbnailUrl: String(raw.thumbnailUrl ?? raw.thumbnail_url ?? ''),
+    externalUrl: String(raw.externalUrl ?? raw.external_url ?? ''),
+    problem: String(raw.problem ?? ''),
+    process: String(raw.process ?? ''),
+    outcome: String(raw.outcome ?? ''),
+    metrics: String(raw.metrics ?? ''),
+    figmaUrl: String(raw.figmaUrl ?? raw.figma_url ?? ''),
+    desktopPreviewEnabled:
+      raw.desktopPreviewEnabled !== undefined
+        ? Boolean(raw.desktopPreviewEnabled)
+        : raw.desktop_preview_enabled !== undefined
+        ? Boolean(raw.desktop_preview_enabled)
+        : true,
+    mobilePreviewEnabled:
+      raw.mobilePreviewEnabled !== undefined
+        ? Boolean(raw.mobilePreviewEnabled)
+        : raw.mobile_preview_enabled !== undefined
+        ? Boolean(raw.mobile_preview_enabled)
+        : true,
+    defaultPreviewDevice:
+      (raw.defaultPreviewDevice ?? raw.default_preview_device) === 'mobile'
+        ? 'mobile'
+        : 'web',
+    desktopScreenshots,
+    mobileScreenshots,
+    aspectRatio:
+      (raw.aspectRatio ?? raw.aspect_ratio) === '9:16' ? '9:16' : '16:9',
+    duration: String(raw.duration ?? ''),
+    role: String(raw.role ?? ''),
+    colorGradeNote: String(raw.colorGradeNote ?? raw.color_grade_note ?? ''),
+    comparisonEnabled: Boolean(raw.comparisonEnabled ?? raw.comparison_enabled ?? false),
+    comparisonTitle: String(raw.comparisonTitle ?? raw.comparison_title ?? ''),
+    comparisonDescription: String(
+      raw.comparisonDescription ?? raw.comparison_description ?? ''
+    ),
+    comparisonTool: String(raw.comparisonTool ?? raw.comparison_tool ?? ''),
+    beforeImageUrl: String(raw.beforeImageUrl ?? raw.before_image_url ?? ''),
+    afterImageUrl: String(raw.afterImageUrl ?? raw.after_image_url ?? ''),
+    beforeLabel: String(raw.beforeLabel ?? raw.before_label ?? 'RAW') || 'RAW',
+    afterLabel: String(raw.afterLabel ?? raw.after_label ?? 'GRADED') || 'GRADED',
+    comparisonMeta: String(raw.comparisonMeta ?? raw.comparison_meta ?? ''),
+    featured: Boolean(raw.featured),
+    visible: raw.visible === undefined ? true : Boolean(raw.visible),
+    sortOrder: Number(raw.sortOrder ?? raw.sort_order ?? 0),
+    createdAt: String(raw.createdAt ?? raw.created_at ?? new Date().toISOString()),
   };
 }
 
@@ -140,7 +213,9 @@ export async function getPortfolioState(): Promise<{
 }> {
   if (!isSupabaseConfigured()) {
     const data = await ensureLocalData();
-    const sorted = [...data.projects].sort((a, b) => a.sortOrder - b.sortOrder);
+    const sorted = [...data.projects]
+      .map((p) => normalizeProject(p as unknown as Partial<Project> & Record<string, unknown>))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
     return { settings: withNormalizedThemes(data.settings), projects: sorted, resume: data.resume };
   }
 
@@ -160,30 +235,9 @@ export async function getPortfolioState(): Promise<{
 
   let projects: Project[] = [];
   if (projectsRes.data && projectsRes.data.length > 0) {
-    projects = projectsRes.data.map((row) => ({
-      id: row.id,
-      category: row.category,
-      title: row.title,
-      description: row.description,
-      toolTag: row.tool_tag,
-      clientYear: row.client_year,
-      mediaUrl: row.media_url || '',
-      mediaType: row.media_type || 'none',
-      externalUrl: row.external_url || '',
-      problem: row.problem || '',
-      process: row.process || '',
-      outcome: row.outcome || '',
-      metrics: row.metrics || '',
-      figmaUrl: row.figma_url || '',
-      aspectRatio: row.aspect_ratio || '16:9',
-      duration: row.duration || '',
-      role: row.role || '',
-      colorGradeNote: row.color_grade_note || '',
-      featured: Boolean(row.featured),
-      visible: Boolean(row.visible),
-      sortOrder: Number(row.sort_order ?? 0),
-      createdAt: row.created_at || new Date().toISOString(),
-    }));
+    projects = projectsRes.data.map((row) =>
+      normalizeProject(row as Record<string, unknown>)
+    );
   } else {
     projects = SEED_PROJECTS;
     await sb.from('projects').upsert(
@@ -265,7 +319,7 @@ export async function upsertProject(project: Project): Promise<Project> {
   }
 
   const sb = getSupabaseAdmin();
-  const { error } = await sb.from('projects').upsert({
+  const baseRow = {
     id: project.id,
     category: project.category,
     title: project.title,
@@ -288,8 +342,37 @@ export async function upsertProject(project: Project): Promise<Project> {
     visible: project.visible,
     sort_order: project.sortOrder,
     created_at: project.createdAt,
-  });
-  if (error) throw new Error(error.message);
+  };
+  const extendedRow = {
+    ...baseRow,
+    thumbnail_url: project.thumbnailUrl || '',
+    comparison_enabled: Boolean(project.comparisonEnabled),
+    comparison_title: project.comparisonTitle || '',
+    comparison_description: project.comparisonDescription || '',
+    comparison_tool: project.comparisonTool || '',
+    before_image_url: project.beforeImageUrl || '',
+    after_image_url: project.afterImageUrl || '',
+    before_label: project.beforeLabel || 'RAW',
+    after_label: project.afterLabel || 'GRADED',
+    comparison_meta: project.comparisonMeta || '',
+    desktop_preview_enabled: project.desktopPreviewEnabled ?? true,
+    mobile_preview_enabled: project.mobilePreviewEnabled ?? true,
+    default_preview_device: project.defaultPreviewDevice || 'web',
+    desktop_screenshots: project.desktopScreenshots || [],
+    mobile_screenshots: project.mobileScreenshots || [],
+  };
+
+  const { error } = await sb.from('projects').upsert(extendedRow);
+  if (error) {
+    // Graceful backward-compatibility fallback if extended columns haven't been migrated in Supabase yet
+    if (error.code === '42703' || error.code === 'PGRST204' || error.message.includes('column')) {
+      console.warn('[store] Extended project columns missing in Supabase; falling back to core columns:', error.message);
+      const { error: fallbackErr } = await sb.from('projects').upsert(baseRow);
+      if (fallbackErr) throw new Error(fallbackErr.message);
+      return project;
+    }
+    throw new Error(error.message);
+  }
   return project;
 }
 
@@ -633,22 +716,13 @@ export async function importBackup(backup: PortfolioBackup): Promise<void> {
   await updateResumeConfig(backup.resume);
   await sb.from('projects').delete().neq('id', '');
   if (backup.projects.length > 0) {
-    await sb.from('projects').insert(
-      backup.projects.map((p, idx) => ({
-        id: p.id,
-        category: p.category,
-        title: p.title,
-        description: p.description,
-        tool_tag: p.toolTag,
-        client_year: p.clientYear,
-        media_url: p.mediaUrl,
-        media_type: p.mediaType,
-        external_url: p.externalUrl || '',
-        featured: p.featured,
-        visible: p.visible,
-        sort_order: p.sortOrder ?? idx,
-        created_at: p.createdAt || new Date().toISOString(),
-      }))
-    );
+    for (let idx = 0; idx < backup.projects.length; idx++) {
+      const p = backup.projects[idx];
+      await upsertProject({
+        ...p,
+        sortOrder: p.sortOrder ?? idx,
+        createdAt: p.createdAt || new Date().toISOString(),
+      });
+    }
   }
 }

@@ -121,7 +121,7 @@ export const DEFAULT_EXPERIENCE_THEME: ExperienceThemeConfig = {
 };
 
 export const DEFAULT_EXPERIENCE_STUDIO: ExperienceStudioConfig = {
-  activeVideoExperience: 'particle-cinema',
+  activeVideoExperience: 'anamorphic-noir',
   activeUiuxExperience: 'digital-atelier',
   soundMasterEnabled: false, // Always OFF by default per brief
   loadingSequenceEnabled: true,

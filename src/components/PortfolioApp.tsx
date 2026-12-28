@@ -88,6 +88,7 @@ export function PortfolioApp({
     initialSettings.defaultTab || 'uiux'
   );
   const [inquiryMessage, setInquiryMessage] = useState('');
+  const [inquiryWebsite, setInquiryWebsite] = useState('');
   const [inquirySending, setInquirySending] = useState(false);
   const [inquirySent, setInquirySent] = useState(false);
   const [inquiryError, setInquiryError] = useState('');
@@ -95,6 +96,7 @@ export function PortfolioApp({
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 160, damping: 28 });
 
+  const headerRef = useRef<HTMLElement | null>(null);
   const tapCountRef = useRef(0);
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const logoTapCountRef = useRef(0);
@@ -256,6 +258,35 @@ export function PortfolioApp({
     }).catch(() => {});
   }
 
+  function scrollToSection(sectionId: string) {
+    const cleanId = sectionId.replace(/^#/, '');
+    const wasDrawerOpen = mobileMenuOpen;
+    if (wasDrawerOpen) {
+      setMobileMenuOpen(false);
+    }
+
+    const performScroll = () => {
+      const target = document.getElementById(cleanId);
+      if (!target) return;
+      const measuredHeader = headerRef.current?.getBoundingClientRect().height ?? 68;
+      const stickyClearance = Math.min(measuredHeader, 88) + 12;
+      const targetTop = target.getBoundingClientRect().top + window.scrollY - stickyClearance;
+      if (window.location.hash !== `#${cleanId}`) {
+        window.history.replaceState(null, '', `#${cleanId}`);
+      }
+      window.scrollTo({
+        top: Math.max(0, targetTop),
+        behavior: isReducedMotion ? 'auto' : 'smooth',
+      });
+    };
+
+    if (wasDrawerOpen) {
+      window.setTimeout(performScroll, isReducedMotion ? 16 : 240);
+    } else {
+      window.requestAnimationFrame(performScroll);
+    }
+  }
+
   async function handleInquirySubmit(e: React.FormEvent) {
     e.preventDefault();
     setInquiryError('');
@@ -270,6 +301,7 @@ export function PortfolioApp({
           email: inquiryEmail,
           discipline: inquiryDiscipline,
           message: inquiryMessage,
+          website: inquiryWebsite,
         }),
       });
       if (!res.ok) {
@@ -280,6 +312,7 @@ export function PortfolioApp({
       setInquiryName('');
       setInquiryEmail('');
       setInquiryMessage('');
+      setInquiryWebsite('');
       setInquirySent(true);
     } catch {
       setInquiryError('Network error. Please try again.');
@@ -356,7 +389,7 @@ export function PortfolioApp({
           setCursorPos({ x: e.clientX, y: e.clientY });
         }
       }}
-      className={`theme-root relative min-h-screen overflow-x-hidden ${
+      className={`theme-root relative min-h-screen overflow-x-clip ${
         activeTheme.customCursor && !adminOpen ? 'has-custom-cursor' : ''
       }`}
     >
@@ -448,7 +481,7 @@ export function PortfolioApp({
       )}
 
       {/* COMMON COMMAND HEADER */}
-      <header className="theme-nav console-hairline sticky top-0 z-40 border-b">
+      <header ref={headerRef} className="theme-nav console-hairline sticky top-0 z-40 border-b">
         <div className="console-shell flex items-center justify-between gap-2 py-2.5 sm:gap-3 sm:py-3">
           <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <button
@@ -519,21 +552,45 @@ export function PortfolioApp({
             )}
 
             <nav aria-label="Primary sections" className="hidden items-center gap-5 md:flex">
-              <a href="#work" className="console-focus-ring transition hover:text-white" data-cursor="WORK">
+              <a
+                href="#work"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection('work');
+                }}
+                className="console-focus-ring transition hover:text-white"
+                data-cursor="WORK"
+              >
                 Work
               </a>
               <a
                 href="#capabilities"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection('capabilities');
+                }}
                 className="console-focus-ring transition hover:text-white"
                 data-cursor="CRAFT"
               >
                 Craft
               </a>
-              <a href="#about" className="console-focus-ring transition hover:text-white" data-cursor="ABOUT">
+              <a
+                href="#about"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection('about');
+                }}
+                className="console-focus-ring transition hover:text-white"
+                data-cursor="ABOUT"
+              >
                 About
               </a>
               <a
                 href="#contact"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection('contact');
+                }}
                 data-cursor="HIRE"
                 className="theme-btn-secondary tactile-btn console-focus-ring inline-flex min-h-[36px] items-center rounded-full px-4 py-1.5 text-white hover:opacity-90"
               >
@@ -567,32 +624,44 @@ export function PortfolioApp({
               <div className="console-shell grid grid-cols-2 gap-2 py-3 text-xs font-medium">
                 <a
                   href="#work"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="theme-well console-focus-ring flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToSection('work');
+                  }}
+                  className="theme-well console-focus-ring flex min-h-[44px] touch-manipulation items-center justify-between rounded-xl px-3.5 py-2"
                 >
                   <span>01 / Work</span>
                   <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
                 </a>
                 <a
                   href="#capabilities"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="theme-well console-focus-ring flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToSection('capabilities');
+                  }}
+                  className="theme-well console-focus-ring flex min-h-[44px] touch-manipulation items-center justify-between rounded-xl px-3.5 py-2"
                 >
                   <span>02 / Craft</span>
                   <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
                 </a>
                 <a
                   href="#about"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="theme-well console-focus-ring flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToSection('about');
+                  }}
+                  className="theme-well console-focus-ring flex min-h-[44px] touch-manipulation items-center justify-between rounded-xl px-3.5 py-2"
                 >
                   <span>03 / About</span>
                   <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
                 </a>
                 <a
                   href="#contact"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="theme-well console-focus-ring flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToSection('contact');
+                  }}
+                  className="theme-well console-focus-ring flex min-h-[44px] touch-manipulation items-center justify-between rounded-xl px-3.5 py-2"
                 >
                   <span>04 / Contact</span>
                   <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
@@ -657,6 +726,7 @@ export function PortfolioApp({
                 resume={resume}
                 activeTheme={activeTheme}
                 experienceStudio={studio}
+                heroSmartphoneMedia={settings.uiuxHeroMedia || []}
                 activeExperienceOverride={
                   previewExp?.tab === 'uiux'
                     ? (previewExp.id as UiuxExperienceId)
@@ -686,7 +756,7 @@ export function PortfolioApp({
         </AnimatePresence>
 
         {/* 04 / DUAL-DISCIPLINE MONOGRAPH */}
-        <section id="about" className="console-hairline mt-20 border-t pt-14 sm:mt-24 sm:pt-16">
+        <section id="about" className="console-hairline mt-20 scroll-mt-20 border-t pt-14 sm:mt-24 sm:scroll-mt-24 sm:pt-16">
           <Reveal>
             <div className="console-hairline grid border lg:grid-cols-12">
               <div className="console-hairline flex flex-col justify-between border-b p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-10">
@@ -731,7 +801,7 @@ export function PortfolioApp({
         </section>
 
         {/* 05 / DIRECT INQUIRY CONSOLE */}
-        <section id="contact" className="mt-16 sm:mt-20">
+        <section id="contact" className="mt-16 scroll-mt-20 sm:mt-20 sm:scroll-mt-24">
           <Reveal>
             <div className="console-hairline grid border lg:grid-cols-12">
               <div className="console-hairline flex flex-col justify-between space-y-6 border-b p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-10">
@@ -751,39 +821,43 @@ export function PortfolioApp({
                 </div>
 
                 <div className="console-hairline divide-y border">
-                  <a
-                    href={settings.youtubeUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-cursor="OPEN"
-                    className="console-focus-ring flex min-h-[56px] items-center justify-between px-4 py-3.5 transition hover:bg-white/[0.03]"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Youtube className="h-4 w-4 shrink-0 text-zinc-300" />
-                      <div>
-                        <p className="text-xs font-medium">YouTube</p>
-                        <p className="text-[11px] text-zinc-400">{settings.youtubeHandle}</p>
+                  {settings.showYoutubeLink !== false && settings.youtubeUrl && (
+                    <a
+                      href={settings.youtubeUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-cursor="OPEN"
+                      className="console-focus-ring flex min-h-[56px] items-center justify-between px-4 py-3.5 transition hover:bg-white/[0.03]"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Youtube className="h-4 w-4 shrink-0 text-zinc-300" />
+                        <div>
+                          <p className="text-xs font-medium">YouTube</p>
+                          <p className="text-[11px] text-zinc-400">{settings.youtubeHandle}</p>
+                        </div>
                       </div>
-                    </div>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500" />
-                  </a>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500" />
+                    </a>
+                  )}
 
-                  <a
-                    href={settings.instagramUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-cursor="OPEN"
-                    className="console-focus-ring flex min-h-[56px] items-center justify-between px-4 py-3.5 transition hover:bg-white/[0.03]"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Instagram className="h-4 w-4 shrink-0 text-zinc-300" />
-                      <div>
-                        <p className="text-xs font-medium">Instagram</p>
-                        <p className="text-[11px] text-zinc-400">@{settings.instagramHandle}</p>
+                  {settings.showInstagramLink !== false && settings.instagramUrl && (
+                    <a
+                      href={settings.instagramUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-cursor="OPEN"
+                      className="console-focus-ring flex min-h-[56px] items-center justify-between px-4 py-3.5 transition hover:bg-white/[0.03]"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Instagram className="h-4 w-4 shrink-0 text-zinc-300" />
+                        <div>
+                          <p className="text-xs font-medium">Instagram</p>
+                          <p className="text-[11px] text-zinc-400">@{settings.instagramHandle}</p>
+                        </div>
                       </div>
-                    </div>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500" />
-                  </a>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500" />
+                    </a>
+                  )}
 
                   <a
                     href={`mailto:${settings.email}`}
@@ -804,6 +878,17 @@ export function PortfolioApp({
 
               <div className="p-6 sm:p-8 lg:col-span-7 lg:p-10">
                 <form onSubmit={handleInquirySubmit} className="space-y-4">
+                  <div className="hidden" aria-hidden="true">
+                    <label htmlFor="inquiry-website">Website</label>
+                    <input
+                      id="inquiry-website"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={inquiryWebsite}
+                      onChange={(e) => setInquiryWebsite(e.target.value)}
+                    />
+                  </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-400">
@@ -814,7 +899,7 @@ export function PortfolioApp({
                         required
                         value={inquiryName}
                         onChange={(e) => setInquiryName(e.target.value)}
-                        placeholder="Agam Mishra"
+                        placeholder="Your full name"
                         className="theme-well console-focus-ring min-h-[44px] w-full rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 outline-none"
                       />
                     </div>
@@ -882,7 +967,7 @@ export function PortfolioApp({
                   {inquirySent && (
                     <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
                       <Check className="h-4 w-4 shrink-0" />
-                      Message received! Samayran will reply shortly.
+                      Inquiry delivered to Samayran via email. Thank you for reaching out!
                     </div>
                   )}
 
@@ -907,7 +992,10 @@ export function PortfolioApp({
         <div className="console-shell flex flex-col items-center justify-between gap-4 text-xs text-zinc-500 sm:flex-row">
           <div className="flex items-center gap-1.5">
             <span>
-              © {new Date().getFullYear()} {settings.displayName} · {settings.domainLabel}
+              © {new Date().getFullYear()} {settings.displayName}
+              {settings.showDomainLabel !== false && settings.domainLabel
+                ? ` · ${settings.domainLabel}`
+                : ''}
             </span>
             <button
               type="button"
@@ -918,24 +1006,31 @@ export function PortfolioApp({
               <span className="h-2 w-2 rounded-full bg-zinc-700 transition-colors hover:bg-zinc-500" />
             </button>
           </div>
-          <div className="flex items-center gap-5">
-            <a
-              href={settings.youtubeUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="console-focus-ring transition hover:text-zinc-300"
-            >
-              YouTube
-            </a>
-            <a
-              href={settings.instagramUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="console-focus-ring transition hover:text-zinc-300"
-            >
-              Instagram
-            </a>
-          </div>
+          {((settings.showYoutubeLink !== false && Boolean(settings.youtubeUrl)) ||
+            (settings.showInstagramLink !== false && Boolean(settings.instagramUrl))) && (
+            <div className="flex items-center gap-5">
+              {settings.showYoutubeLink !== false && settings.youtubeUrl && (
+                <a
+                  href={settings.youtubeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="console-focus-ring transition hover:text-zinc-300"
+                >
+                  YouTube
+                </a>
+              )}
+              {settings.showInstagramLink !== false && settings.instagramUrl && (
+                <a
+                  href={settings.instagramUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="console-focus-ring transition hover:text-zinc-300"
+                >
+                  Instagram
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </footer>
 

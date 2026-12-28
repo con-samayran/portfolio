@@ -46,6 +46,21 @@ alter table public.projects add column if not exists aspect_ratio text not null 
 alter table public.projects add column if not exists duration text not null default '';
 alter table public.projects add column if not exists role text not null default '';
 alter table public.projects add column if not exists color_grade_note text not null default '';
+alter table public.projects add column if not exists thumbnail_url text not null default '';
+alter table public.projects add column if not exists comparison_enabled boolean not null default false;
+alter table public.projects add column if not exists comparison_title text not null default '';
+alter table public.projects add column if not exists comparison_description text not null default '';
+alter table public.projects add column if not exists comparison_tool text not null default '';
+alter table public.projects add column if not exists before_image_url text not null default '';
+alter table public.projects add column if not exists after_image_url text not null default '';
+alter table public.projects add column if not exists before_label text not null default 'RAW';
+alter table public.projects add column if not exists after_label text not null default 'GRADED';
+alter table public.projects add column if not exists comparison_meta text not null default '';
+alter table public.projects add column if not exists desktop_preview_enabled boolean not null default true;
+alter table public.projects add column if not exists mobile_preview_enabled boolean not null default true;
+alter table public.projects add column if not exists default_preview_device text not null default 'web';
+alter table public.projects add column if not exists desktop_screenshots jsonb not null default '[]'::jsonb;
+alter table public.projects add column if not exists mobile_screenshots jsonb not null default '[]'::jsonb;
 
 -- 3. Resume Configuration
 create table if not exists public.resume_config (

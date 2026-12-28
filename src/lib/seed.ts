@@ -11,6 +11,7 @@ import { DEFAULT_EXPERIENCE_STUDIO } from '@/lib/experiences';
 export const SEED_SETTINGS: SiteSettings = {
   displayName: 'Samayran',
   domainLabel: 'samayran.in',
+  showDomainLabel: true,
   defaultTab: 'uiux',
   seoTitle: 'Samayran — UI/UX Designer & Video Editor | samayran.in',
   seoDescription:
@@ -19,9 +20,12 @@ export const SEED_SETTINGS: SiteSettings = {
     'Multidisciplinary digital creator bridging product design systems and cinematic post-production. I build tactile dark-mode interfaces by day and grade high-retention visual stories by night.',
   youtubeHandle: 'Samayran',
   youtubeUrl: 'https://www.youtube.com/@Samayran',
+  showYoutubeLink: true,
   instagramHandle: 'samsing',
   instagramUrl: 'https://www.instagram.com/samsing',
+  showInstagramLink: true,
   email: 'hello@samayran.in',
+  uiuxHeroMedia: [],
   themes: {
     uiux: getPresetDefault('master-editorial'),
     video: {
@@ -162,7 +166,7 @@ export const SEED_PROJECTS: Project[] = [
     description:
       'Cinematic wedding highlight film capturing intimate rituals, candid laughter, and golden-hour portraits with custom film LUT grading.',
     toolTag: 'DaVinci Resolve',
-    clientYear: 'Agam Mishra · 2026',
+    clientYear: 'Wedding Film · 2026',
     mediaUrl: '',
     mediaType: 'none',
     externalUrl: '',

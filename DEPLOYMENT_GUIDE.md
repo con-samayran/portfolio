@@ -25,7 +25,24 @@ Follow these simple steps to take your portfolio live on **`samayran.in`** with 
    - `NEXT_PUBLIC_SUPABASE_URL` = *(your Supabase Project URL)*
    - `SUPABASE_SERVICE_ROLE_KEY` = *(your Supabase `service_role` key)*
    - `SUPABASE_STORAGE_BUCKET` = `portfolio-media`
+   - `GEMINI_API_KEY` = *(your Google AI Studio Gemini API key — server-side only)*
+   - `RESEND_API_KEY` = *(your Resend API key for contact form email delivery)*
+   - `CONTACT_FROM_EMAIL` = *(verified Resend sender, e.g. `Samayran Portfolio <hello@samayran.in>`, or `Samayran Portfolio <onboarding@resend.dev>` for testing)*
+   - `CONTACT_TO_EMAIL` = *(inbox email where contact form submissions should arrive)*
 4. Click **Deploy**. Your site will be live on a `.vercel.app` URL in ~60 seconds.
+
+---
+
+## Step 2B: Configure Contact Form Email Delivery (Resend) & AI Theme Generator (Gemini)
+1. **Resend Email Setup:**
+   - Create a free account at [resend.com](https://resend.com) and generate an API key (`re_...`).
+   - Add and verify your `samayran.in` domain in **Resend → Domains** (add the TXT/MX/DKIM records in GoDaddy DNS) so you can send from `hello@samayran.in` or `noreply@samayran.in`. *(For quick sandbox testing before domain verification, `onboarding@resend.dev` sends only to your Resend account email.)*
+   - Add `RESEND_API_KEY`, `CONTACT_FROM_EMAIL`, and `CONTACT_TO_EMAIL` to `.env.local` and **Vercel → Project Settings → Environment Variables**, then redeploy.
+2. **Gemini AI Theme Generator Setup:**
+   - Generate an API key in [Google AI Studio](https://aistudio.google.com/).
+   - Add `GEMINI_API_KEY` to `.env.local` and **Vercel → Project Settings → Environment Variables** (never pasted into the browser or exposed to client code).
+3. **Existing Supabase Database Migration:**
+   - Re-run the idempotent `alter table public.projects add column if not exists ...` statements from `supabase/schema.sql` inside **Supabase → SQL Editor** so existing projects support Before/After color comparison stills and Web/Mobile screenshot galleries without losing any existing records.
 
 ---
 
