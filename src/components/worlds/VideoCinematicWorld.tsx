@@ -387,6 +387,25 @@ export function VideoCinematicWorld({
           </div>
         )}
 
+        {filteredProjects.length === 0 ? (
+          <div className="console-hairline flex flex-col items-center justify-center gap-3 border p-8 text-center">
+            <p className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+              {videoFilter === 'all'
+                ? 'No video cuts are currently visible.'
+                : `No ${videoFilter} cuts match the current filter.`}
+            </p>
+            {videoFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setVideoFilter('all')}
+                style={{ backgroundColor: activeTheme.accent }}
+                className="tactile-btn console-focus-ring min-h-[38px] rounded-full px-4 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-black hover:opacity-90"
+              >
+                Show All Cuts
+              </button>
+            )}
+          </div>
+        ) : (
         <div
           ref={stripScrollRef}
           className={
@@ -417,7 +436,7 @@ export function VideoCinematicWorld({
                   <span style={{ color: activeTheme.accent }}>
                     REEL 0{idx + 1} · {project.aspectRatio || '16:9'}
                   </span>
-                  <span className="rounded border border-white/10 bg-black/50 px-2 py-0.5 text-zinc-200">
+                  <span className="theme-well rounded px-2 py-0.5 text-zinc-200">
                     {project.duration || '02:14'}
                   </span>
                 </div>
@@ -486,9 +505,10 @@ export function VideoCinematicWorld({
                   </span>
                 </div>
               </div>
-            </article>
-          ))}
+              </article>
+            ))}
         </div>
+        )}
       </section>
 
       {/* 03 / DAVINCI RESOLVE SPLIT-MONITOR COLOR SUITE & POST PIPELINE */}
@@ -507,13 +527,13 @@ export function VideoCinematicWorld({
                   Before / After Color Grade Monitor
                 </h2>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-1 font-mono text-xs text-zinc-300">
+              <span className="theme-well inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs">
                 <SlidersHorizontal className="h-3.5 w-3.5" style={{ color: activeTheme.accent }} />
                 Wipe ({gradeSplit}%)
               </span>
             </div>
 
-            <div className="relative h-64 w-full overflow-hidden rounded-xl border border-white/15 bg-[#08080b] sm:h-80 lg:h-96">
+            <div className="console-dark-surface relative h-64 w-full overflow-hidden rounded-xl border border-white/15 bg-[#08080b] sm:h-80 lg:h-96">
               {/* GRADED SIDE (Right / Base) */}
               <div
                 className="absolute inset-0"

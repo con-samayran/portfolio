@@ -681,6 +681,8 @@
 }
 [data-polarity="light"] .webgl-stage-dark,
 [data-polarity="light"] .webgl-stage-dark .text-white,
+[data-polarity="light"] .console-dark-surface,
+[data-polarity="light"] .console-dark-surface .text-white,
 [data-polarity="light"] .oled-card .text-white {
   color: #ffffff !important;
 }
@@ -694,7 +696,11 @@
 }
 [data-polarity="light"] .webgl-stage-dark .text-zinc-300,
 [data-polarity="light"] .webgl-stage-dark .text-zinc-400,
-[data-polarity="light"] .webgl-stage-dark .text-zinc-500 {
+[data-polarity="light"] .webgl-stage-dark .text-zinc-500,
+[data-polarity="light"] .console-dark-surface .text-zinc-200,
+[data-polarity="light"] .console-dark-surface .text-zinc-300,
+[data-polarity="light"] .console-dark-surface .text-zinc-400,
+[data-polarity="light"] .console-dark-surface .text-zinc-500 {
   color: #d4d4d8 !important;
 }
 [data-polarity="light"] .fx-grid-bg {

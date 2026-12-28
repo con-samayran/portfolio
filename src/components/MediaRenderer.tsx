@@ -38,7 +38,7 @@ function UiSpecimenFallback({
 
   return (
     <div
-      className={`relative flex w-full ${aspectClass} flex-col justify-between overflow-hidden rounded-xl border border-white/[0.1] bg-[#06070a] p-4 sm:p-5`}
+      className={`console-dark-surface relative flex w-full ${aspectClass} flex-col justify-between overflow-hidden rounded-xl border border-white/[0.1] bg-[#06070a] p-4 sm:p-5`}
     >
       <div
         className="pointer-events-none absolute inset-0 opacity-70"
@@ -267,7 +267,7 @@ export function MediaRenderer({
   if (project.category === 'video') {
     return (
       <div
-        className={`relative flex w-full ${aspectClass} flex-col justify-between overflow-hidden rounded-xl border border-white/[0.1] bg-[#050508] p-4 sm:p-5`}
+        className={`console-dark-surface relative flex w-full ${aspectClass} flex-col justify-between overflow-hidden rounded-xl border border-white/[0.1] bg-[#050508] p-4 sm:p-5`}
       >
         <div
           className="pointer-events-none absolute inset-0 opacity-75"

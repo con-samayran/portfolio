@@ -396,6 +396,13 @@ export function UiuxEditorialWorld({
           </div>
         </div>
 
+        {projects.length === 0 ? (
+          <div className="console-hairline border p-8 text-center">
+            <p className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+              No UI/UX case studies are currently visible.
+            </p>
+          </div>
+        ) : (
         <div className={getGridColumnsClass(projects.length, isBento)}>
           {projects.map((project, idx) => {
             const xrayActive = isCardXray(project.id);
@@ -459,47 +466,47 @@ export function UiuxEditorialWorld({
 
                   {/* Visual Specimen OR Annotated X-Ray Blueprint */}
                   {xrayActive ? (
-                    <div className="xray-blueprint-grid console-hairline flex aspect-video w-full flex-col justify-between overflow-y-auto rounded-xl border bg-black/75 p-4 text-left">
-                      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <div className="console-dark-surface xray-blueprint-grid console-hairline flex min-h-[235px] w-full flex-col justify-between rounded-xl border bg-black/75 p-3.5 text-left sm:aspect-video">
+                      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
                         <span
-                          className="font-mono text-[10px] font-semibold uppercase tracking-widest"
+                          className="truncate font-mono text-[9.5px] font-semibold uppercase tracking-wider"
                           style={{ color: activeTheme.accent }}
                         >
-                          ARCHITECTURE SPEC // {project.toolTag}
+                          SPEC // {project.toolTag}
                         </span>
                         {project.metrics && (
-                          <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-white">
+                          <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9.5px] text-white">
                             {project.metrics}
                           </span>
                         )}
                       </div>
-                      <div className="my-auto grid gap-2 py-2 text-[11px] leading-snug">
+                      <div className="my-auto grid gap-1.5 py-1.5 text-[10.5px] leading-snug">
                         <div>
-                          <span className="font-mono text-[9px] uppercase tracking-wider text-zinc-500">
+                          <span className="font-mono text-[8.5px] uppercase tracking-wider text-zinc-500">
                             01 PROBLEM
                           </span>
-                          <p className="mt-0.5 text-zinc-200 line-clamp-2">
+                          <p className="text-zinc-200 line-clamp-2">
                             {project.problem || 'Reducing user friction across dense multi-screen workflows.'}
                           </p>
                         </div>
                         <div>
-                          <span className="font-mono text-[9px] uppercase tracking-wider text-zinc-500">
+                          <span className="font-mono text-[8.5px] uppercase tracking-wider text-zinc-500">
                             02 PROCESS
                           </span>
-                          <p className="mt-0.5 text-zinc-300 line-clamp-2">
+                          <p className="text-zinc-300 line-clamp-2">
                             {project.process || 'Wireframes, tokenized UI system, and interactive Figma testing.'}
                           </p>
                         </div>
                         <div>
-                          <span className="font-mono text-[9px] uppercase tracking-wider text-zinc-500">
+                          <span className="font-mono text-[8.5px] uppercase tracking-wider text-zinc-500">
                             03 OUTCOME
                           </span>
-                          <p className="mt-0.5 font-medium text-white line-clamp-2">
+                          <p className="font-medium text-white line-clamp-2">
                             {project.outcome || 'Delivered high-contrast production system with measurable gains.'}
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between border-t border-white/10 pt-2 font-mono text-[9px] uppercase text-zinc-400">
+                      <div className="flex items-center justify-between border-t border-white/10 pt-1.5 font-mono text-[9px] uppercase text-zinc-400">
                         <span>CLICK CARD FOR FULL DOSSIER</span>
                         {project.figmaUrl && (
                           <span style={{ color: activeTheme.accent }}>FIGMA READY ↗</span>
@@ -547,6 +554,7 @@ export function UiuxEditorialWorld({
             );
           })}
         </div>
+        )}
       </section>
 
       {/* 03 / SYSTEMATIC CRAFT, INTERACTIVE PROCESS RULER & TOOL MATRIX */}
@@ -578,22 +586,28 @@ export function UiuxEditorialWorld({
                   key={step.title}
                   type="button"
                   onClick={() => setSelectedStep(i)}
+                  aria-pressed={active}
+                  style={{
+                    borderTop: active ? `2px solid ${activeTheme.accent}` : '2px solid transparent',
+                  }}
                   className={`console-hairline console-focus-ring flex min-h-[76px] flex-col justify-between p-4 text-left transition ${
-                    active ? 'bg-white/[0.06]' : 'hover:bg-white/[0.02]'
+                    active ? 'theme-well' : 'hover:opacity-90'
                   }`}
                 >
                   <span
                     className="font-mono text-[10px] font-semibold"
-                    style={{ color: active ? activeTheme.accent : '#71717a' }}
+                    style={{ color: active ? activeTheme.accent : undefined }}
                   >
                     0{i + 1}
                   </span>
-                  <span className="mt-2 text-xs font-semibold leading-snug">{step.title}</span>
+                  <span className={`mt-2 text-xs leading-snug ${active ? 'font-bold' : 'font-medium opacity-80'}`}>
+                    {step.title}
+                  </span>
                 </button>
               );
             })}
           </div>
-          <div className="console-hairline flex flex-wrap items-center justify-between gap-3 border-t bg-white/[0.02] px-4 py-3 sm:px-6">
+          <div className="console-hairline theme-well flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-6">
             <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: activeTheme.accent }}>
               STAGE 0{selectedStep + 1} · {PROCESS_STEPS[selectedStep].title}
             </span>
