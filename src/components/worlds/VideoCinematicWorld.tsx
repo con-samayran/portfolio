@@ -2,10 +2,15 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { motion, useScroll, useTransform } from 'framer-motion';
-import { Play, SlidersHorizontal } from 'lucide-react';
+import { useScroll } from 'framer-motion';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  LayoutGrid,
+  Play,
+  SlidersHorizontal,
+} from 'lucide-react';
 import {
   ExperienceStudioConfig,
   Project,
@@ -46,8 +51,6 @@ const AnamorphicNoirScene = dynamic(
   { ssr: false }
 );
 
-gsap.registerPlugin(ScrollTrigger);
-
 interface VideoCinematicWorldProps {
   displayName: string;
   tabContent: TabContent;
@@ -81,6 +84,7 @@ export function VideoCinematicWorld({
   onVideoPlay,
 }: VideoCinematicWorldProps) {
   const [videoFilter, setVideoFilter] = useState<'all' | '16:9' | '9:16'>('all');
+  const [viewMode, setViewMode] = useState<'bin' | 'strip'>('bin');
   const [gradeSplit, setGradeSplit] = useState(55);
   const [timecode, setTimecode] = useState('00:00:00:00');
 
@@ -91,13 +95,8 @@ export function VideoCinematicWorld({
     expCfg.reducedMotionBehavior === 'off';
   const featuredProject = projects.find((p) => p.featured) || projects[0] || null;
 
-  const filmstripSectionRef = useRef<HTMLDivElement>(null);
-  const filmstripTrackRef = useRef<HTMLDivElement>(null);
-
+  const stripScrollRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll();
-  // 2.39:1 Letterbox bars smoothly open as user scrolls past the opening sequence
-  const topBarY = useTransform(scrollYProgress, [0, 0.16], ['0%', '-100%']);
-  const bottomBarY = useTransform(scrollYProgress, [0, 0.16], ['0%', '100%']);
 
   const filteredProjects =
     videoFilter !== 'all'
@@ -112,124 +111,165 @@ export function VideoCinematicWorld({
     return () => unsub();
   }, [scrollYProgress]);
 
-  // GSAP ScrollTrigger Horizontal Filmstrip Showcase (desktop only, respects reduced motion)
+  // Desktop quick cut keys 1-4 (never hijacks inputs/textareas)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const isMobile = window.matchMedia('(max-width: 767px)').matches;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (isMobile || reduced) return;
+    const cutList = projects.slice(0, 4);
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) {
+        return;
+      }
+      const num = Number(e.key);
+      if (num >= 1 && num <= cutList.length) {
+        const chosen = cutList[num - 1];
+        if (chosen) {
+          onSelectLightbox(chosen);
+          onVideoPlay(chosen);
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [projects, onSelectLightbox, onVideoPlay]);
 
-    const section = filmstripSectionRef.current;
-    const track = filmstripTrackRef.current;
-    if (!section || !track) return;
+  function scrollStrip(dir: -1 | 1) {
+    const el = stripScrollRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: dir * Math.min(460, el.clientWidth * 0.8),
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    });
+  }
 
-    const ctx = gsap.context(() => {
-      const distance = Math.max(0, track.scrollWidth - window.innerWidth + 140);
-      if (distance <= 40) return;
+  const stageCutBar = (
+    <div className="border-t border-white/15 bg-black/85 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-10">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 font-mono text-[10px] tracking-widest text-white">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{
+                backgroundColor: activeTheme.accent,
+                boxShadow: `0 0 10px ${activeTheme.accent}`,
+              }}
+            />
+            <span>REC · {timecode}</span>
+          </div>
+          <span className="hidden font-mono text-[10px] uppercase tracking-widest text-zinc-400 sm:inline">
+            24FPS · {tabContent.availabilityBadge}
+          </span>
+        </div>
 
-      gsap.to(track, {
-        x: -distance,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: section,
-          start: 'top 14%',
-          end: () => `+=${distance}`,
-          pin: true,
-          scrub: 0.9,
-          invalidateOnRefresh: true,
-        },
-      });
-    }, section);
+        <div className="flex flex-wrap items-center gap-2">
+          {projects.slice(0, 3).map((proj, idx) => (
+            <button
+              key={proj.id}
+              type="button"
+              onClick={() => {
+                onSelectLightbox(proj);
+                onVideoPlay(proj);
+              }}
+              data-cursor="PLAY"
+              className="console-focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 font-mono text-[10px] text-zinc-200 transition hover:border-white/40 hover:text-white"
+            >
+              <span style={{ color: activeTheme.accent }}>TK.0{idx + 1}</span>
+              <span className="max-w-[160px] truncate sm:max-w-none">{proj.title}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 
-    return () => ctx.revert();
-  }, [filteredProjects.length, videoFilter]);
+  const binColsClass =
+    filteredProjects.length <= 1
+      ? 'grid-cols-1'
+      : filteredProjects.length === 2
+      ? 'grid-cols-1 md:grid-cols-2'
+      : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3';
+
+  const capColsClass =
+    tabContent.capabilities.length === 3
+      ? 'grid-cols-1 md:grid-cols-3'
+      : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4';
 
   return (
-    <div className="space-y-24">
-      {/* 2.39:1 LETTERBOX CINEMATIC BARS (Smoothly open on scroll) */}
-      <motion.div
-        aria-hidden="true"
-        style={{ y: topBarY }}
-        className="pointer-events-none fixed inset-x-0 top-0 z-30 hidden h-10 bg-black/95 md:block"
-      />
-      <motion.div
-        aria-hidden="true"
-        style={{ y: bottomBarY }}
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 hidden h-10 bg-black/95 md:block"
-      />
+    <div className="space-y-16 sm:space-y-24">
+      {/* 00 / 24FPS DARKROOM MONITOR STAGE */}
+      <section aria-label="Video Editing 3D Cinema Stage">
+        {expId === 'particle-cinema' && (
+          <ParticleCinemaScene
+            themeConfig={expCfg}
+            performanceMode={experienceStudio.performanceMode}
+            mobileQualityMode={experienceStudio.mobileQualityMode}
+            reducedMotion={reducedMotion}
+            displayName={displayName}
+            headline={tabContent.headline}
+            bio={tabContent.bio}
+            onExploreClick={() => {
+              document.getElementById('work')?.scrollIntoView({
+                behavior: reducedMotion ? 'auto' : 'smooth',
+              });
+            }}
+            accent={activeTheme.accent}
+            stageFooter={stageCutBar}
+          />
+        )}
+        {expId === 'cinematic-archive' && (
+          <CinematicArchiveScene
+            themeConfig={expCfg}
+            performanceMode={experienceStudio.performanceMode}
+            mobileQualityMode={experienceStudio.mobileQualityMode}
+            reducedMotion={reducedMotion}
+            displayName={displayName}
+            headline={tabContent.headline}
+            projects={projects}
+            onSelectProject={(proj) => {
+              onSelectLightbox(proj);
+              onVideoPlay(proj);
+            }}
+            accent={activeTheme.accent}
+            stageFooter={stageCutBar}
+          />
+        )}
+        {expId === 'afterimage' && (
+          <AfterimageScene
+            themeConfig={expCfg}
+            performanceMode={experienceStudio.performanceMode}
+            mobileQualityMode={experienceStudio.mobileQualityMode}
+            reducedMotion={reducedMotion}
+            displayName={displayName}
+            headline={tabContent.headline}
+            featuredProject={featuredProject}
+            onSelectProject={(proj) => {
+              onSelectLightbox(proj);
+              onVideoPlay(proj);
+            }}
+            accent={activeTheme.accent}
+            stageFooter={stageCutBar}
+          />
+        )}
+        {expId === 'anamorphic-noir' && (
+          <AnamorphicNoirScene
+            themeConfig={expCfg}
+            performanceMode={experienceStudio.performanceMode}
+            mobileQualityMode={experienceStudio.mobileQualityMode}
+            reducedMotion={reducedMotion}
+            displayName={displayName}
+            headline={tabContent.headline}
+            featuredProject={featuredProject}
+            onSelectProject={(proj) => {
+              onSelectLightbox(proj);
+              onVideoPlay(proj);
+            }}
+            accent={activeTheme.accent}
+            stageFooter={stageCutBar}
+          />
+        )}
+      </section>
 
-      {/* FLOATING TIMECODE SCRUBBER (00:00:00:00) */}
-      <div className="theme-well fixed bottom-5 right-5 z-40 flex items-center gap-2.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] tracking-widest text-white shadow-xl backdrop-blur-xl">
-        <span
-          className="h-2 w-2 animate-pulse rounded-full"
-          style={{ backgroundColor: activeTheme.accent }}
-        />
-        <span>REC · {timecode}</span>
-      </div>
-
-      {/* OPENING SEQUENCE: LAZY-LOADED 3D CINEMATIC UNIVERSE */}
-      {expId === 'particle-cinema' && (
-        <ParticleCinemaScene
-          themeConfig={expCfg}
-          performanceMode={experienceStudio.performanceMode}
-          mobileQualityMode={experienceStudio.mobileQualityMode}
-          reducedMotion={reducedMotion}
-          displayName={displayName}
-          headline={tabContent.headline}
-          bio={tabContent.bio}
-          onExploreClick={() => {
-            document.getElementById('work')?.scrollIntoView({ behavior: 'smooth' });
-          }}
-        />
-      )}
-      {expId === 'cinematic-archive' && (
-        <CinematicArchiveScene
-          themeConfig={expCfg}
-          performanceMode={experienceStudio.performanceMode}
-          mobileQualityMode={experienceStudio.mobileQualityMode}
-          reducedMotion={reducedMotion}
-          displayName={displayName}
-          headline={tabContent.headline}
-          projects={projects}
-          onSelectProject={(proj) => {
-            onSelectLightbox(proj);
-            onVideoPlay(proj);
-          }}
-        />
-      )}
-      {expId === 'afterimage' && (
-        <AfterimageScene
-          themeConfig={expCfg}
-          performanceMode={experienceStudio.performanceMode}
-          mobileQualityMode={experienceStudio.mobileQualityMode}
-          reducedMotion={reducedMotion}
-          displayName={displayName}
-          headline={tabContent.headline}
-          featuredProject={featuredProject}
-          onSelectProject={(proj) => {
-            onSelectLightbox(proj);
-            onVideoPlay(proj);
-          }}
-        />
-      )}
-      {expId === 'anamorphic-noir' && (
-        <AnamorphicNoirScene
-          themeConfig={expCfg}
-          performanceMode={experienceStudio.performanceMode}
-          mobileQualityMode={experienceStudio.mobileQualityMode}
-          reducedMotion={reducedMotion}
-          displayName={displayName}
-          headline={tabContent.headline}
-          featuredProject={featuredProject}
-          onSelectProject={(proj) => {
-            onSelectLightbox(proj);
-            onVideoPlay(proj);
-          }}
-        />
-      )}
-
-      {/* KINETIC MARQUEE */}
-      <div className="theme-well overflow-hidden rounded-full py-2.5">
+      {/* 01 / 24FPS KINETIC PRODUCTION TICKER */}
+      <div className="console-hairline overflow-hidden border-y py-2.5">
         <div className="animate-kinetic-marquee font-mono text-[11px] uppercase tracking-[0.22em] text-zinc-400">
           <span className="mx-6">24FPS · KODAK 400D GRADE</span>
           <span className="mx-6" style={{ color: activeTheme.accent }}>●</span>
@@ -239,6 +279,8 @@ export function VideoCinematicWorld({
           <span className="mx-6" style={{ color: activeTheme.accent }}>●</span>
           <span className="mx-6">AFTER EFFECTS MOTION</span>
           <span className="mx-6" style={{ color: activeTheme.accent }}>●</span>
+          <span className="mx-6">PRESS KEYS 1–{Math.min(4, projects.length || 1)} TO CUT</span>
+          <span className="mx-6" style={{ color: activeTheme.accent }}>●</span>
           <span className="mx-6">24FPS · KODAK 400D GRADE</span>
           <span className="mx-6" style={{ color: activeTheme.accent }}>●</span>
           <span className="mx-6">DAVINCI RESOLVE STUDIO</span>
@@ -246,51 +288,131 @@ export function VideoCinematicWorld({
         </div>
       </div>
 
-      {/* HORIZONTAL SCROLLING FILMSTRIP / TIMELINE SHOWCASE (GSAP ScrollTrigger) */}
-      <section id="work" ref={filmstripSectionRef} className="overflow-hidden">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      {/* 02 / MASTER SEQUENCE DECK (Bin Grid + Controllable Sequence Strip) */}
+      <section id="work" className="space-y-8">
+        <div className="console-hairline flex flex-col gap-4 border-b pb-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p
-              className="font-mono text-[11px] font-medium uppercase tracking-[0.2em]"
+              className="font-mono text-[11px] font-medium uppercase tracking-[0.22em]"
               style={{ color: activeTheme.accent }}
             >
-              01 / 35mm Horizontal Reel
+              02 / Master Sequence Deck
             </p>
             <h2
-              className="mt-1.5 text-2xl font-bold uppercase tracking-tight sm:text-4xl"
+              className="console-section-title mt-1.5 font-bold uppercase"
               style={{ fontFamily: 'var(--font-oswald), var(--font-syne), sans-serif' }}
             >
               Selected Cuts ({filteredProjects.length})
             </h2>
           </div>
 
-          <div className="theme-well inline-flex rounded-full p-1 font-mono text-[11px]">
-            {(
-              [
-                { id: 'all', label: 'ALL' },
-                { id: '16:9', label: '16:9 FILMS' },
-                { id: '9:16', label: '9:16 REELS' },
-              ] as const
-            ).map((f) => (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Aspect Ratio Filter */}
+            <div className="theme-well inline-flex rounded-full p-1 font-mono text-[10px] sm:text-[11px]">
+              {(
+                [
+                  { id: 'all', label: 'ALL' },
+                  { id: '16:9', label: '16:9 FILMS' },
+                  { id: '9:16', label: '9:16 REELS' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setVideoFilter(f.id)}
+                  className={`console-focus-ring min-h-[32px] whitespace-nowrap rounded-full px-3 py-1 transition ${
+                    videoFilter === f.id
+                      ? 'theme-pill-active font-semibold'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Bin Grid vs Sequence Strip Toggle */}
+            <div className="theme-well inline-flex rounded-full p-1 font-mono text-[10px]">
               <button
-                key={f.id}
                 type="button"
-                onClick={() => setVideoFilter(f.id)}
-                className={`rounded-full px-3 py-1 transition ${
-                  videoFilter === f.id
-                    ? 'theme-pill-active font-semibold'
-                    : 'text-zinc-400 hover:text-white'
+                onClick={() => setViewMode('bin')}
+                className={`console-focus-ring inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1 transition ${
+                  viewMode === 'bin'
+                    ? 'theme-pill-active font-semibold text-black'
+                    : 'text-zinc-300 hover:text-white'
                 }`}
               >
-                {f.label}
+                <LayoutGrid className="h-3 w-3" />
+                <span>Bin</span>
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setViewMode('strip')}
+                className={`console-focus-ring inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1 transition ${
+                  viewMode === 'strip'
+                    ? 'theme-pill-active font-semibold text-black'
+                    : 'text-zinc-300 hover:text-white'
+                }`}
+              >
+                <Film className="h-3 w-3" />
+                <span>Strip</span>
+              </button>
+            </div>
           </div>
         </div>
 
+        {viewMode === 'strip' && filteredProjects.length > 1 && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+              HORIZONTAL TIMELINE TRACK · SCROLL OR USE TRANSPORT
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => scrollStrip(-1)}
+                aria-label="Scroll timeline left"
+                className="theme-btn-secondary console-focus-ring inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-full text-white"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollStrip(1)}
+                aria-label="Scroll timeline right"
+                className="theme-btn-secondary console-focus-ring inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-full text-white"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {filteredProjects.length === 0 ? (
+          <div className="console-hairline flex flex-col items-center justify-center gap-3 border p-8 text-center">
+            <p className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+              {videoFilter === 'all'
+                ? 'No video cuts are currently visible.'
+                : `No ${videoFilter} cuts match the current filter.`}
+            </p>
+            {videoFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setVideoFilter('all')}
+                style={{ backgroundColor: activeTheme.accent }}
+                className="tactile-btn console-focus-ring min-h-[38px] rounded-full px-4 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-black hover:opacity-90"
+              >
+                Show All Cuts
+              </button>
+            )}
+          </div>
+        ) : (
         <div
-          ref={filmstripTrackRef}
-          className="grid gap-6 md:flex md:w-max md:flex-nowrap md:gap-7"
+          ref={stripScrollRef}
+          className={
+            viewMode === 'strip'
+              ? 'flex gap-5 overflow-x-auto pb-4 snap-x snap-mandatory'
+              : `grid gap-5 ${binColsClass}`
+          }
         >
           {filteredProjects.map((project, idx) => (
             <article
@@ -300,16 +422,33 @@ export function VideoCinematicWorld({
                 onSelectLightbox(project);
                 onVideoPlay(project);
               }}
-              className={`surface-card group flex cursor-pointer flex-col justify-between p-5 transition-transform duration-300 hover:scale-[1.02] md:w-[440px] md:shrink-0 ${
+              className={`surface-card group flex cursor-pointer flex-col justify-between p-4 sm:p-5 transition-transform duration-300 hover:-translate-y-1 ${
                 activeTheme.filmStrip ? 'fx-film-strip' : ''
+              } ${
+                viewMode === 'strip'
+                  ? 'w-[86vw] max-w-[440px] shrink-0 snap-start sm:w-[400px] lg:w-[440px]'
+                  : 'h-full'
               }`}
             >
               <div>
+                {/* Clean Top Credit Header (No Overlapping Badges) */}
+                <div className="mb-3 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                  <span style={{ color: activeTheme.accent }}>
+                    REEL 0{idx + 1} · {project.aspectRatio || '16:9'}
+                  </span>
+                  <span className="theme-well rounded px-2 py-0.5 text-zinc-200">
+                    {project.duration || '02:14'}
+                  </span>
+                </div>
+
+                {/* Aspect-Accurate Media Frame */}
                 <div className="relative overflow-hidden rounded-xl">
                   {project.mediaUrl && project.mediaType === 'video' ? (
                     <div
                       className={`relative w-full overflow-hidden rounded-xl border border-white/10 bg-black ${
-                        project.aspectRatio === '9:16' ? 'aspect-[9/14]' : 'aspect-video'
+                        project.aspectRatio === '9:16'
+                          ? 'mx-auto max-w-[270px] aspect-[9/14]'
+                          : 'aspect-video'
                       }`}
                     >
                       <video
@@ -327,84 +466,168 @@ export function VideoCinematicWorld({
                       />
                     </div>
                   ) : (
-                    <MediaRenderer project={project} onVideoPlay={onVideoPlay} />
+                    <div
+                      className={
+                        project.aspectRatio === '9:16' ? 'mx-auto max-w-[270px]' : ''
+                      }
+                    >
+                      <MediaRenderer
+                        project={project}
+                        onVideoPlay={onVideoPlay}
+                        accent={activeTheme.accent}
+                      />
+                    </div>
                   )}
-
-                  {/* Subtle vignette lift on hover */}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-15" />
-
-                  <div className="pointer-events-none absolute left-3 top-3 rounded bg-black/75 px-2 py-0.5 font-mono text-[10px] text-zinc-300">
-                    REEL 0{idx + 1}
-                  </div>
-                  <div className="pointer-events-none absolute right-3 top-3 rounded bg-black/75 px-2 py-0.5 font-mono text-[10px] text-white">
-                    {project.duration || '02:14'}
-                  </div>
                 </div>
 
-                <h3 className="mt-4 text-lg font-semibold tracking-tight text-white">
+                <h3 className="mt-4 text-lg font-semibold tracking-tight sm:text-xl">
                   {project.title}
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                <p className="mt-1.5 max-w-[56ch] text-xs leading-relaxed text-zinc-400 sm:text-sm">
                   {project.description}
                 </p>
               </div>
 
-              {/* Tiny Film-Credit Monospace Metadata */}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-3 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                <span>{project.toolTag}</span>
-                <span>{project.role || project.clientYear}</span>
+              <div className="console-hairline mt-4 space-y-2 border-t pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                  <span>{project.toolTag}</span>
+                  <span>{project.role || project.clientYear}</span>
+                </div>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="truncate font-mono text-[10px] text-zinc-500">
+                    {project.colorGradeNote || 'Master Graded Cut'}
+                  </span>
+                  <span
+                    className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-semibold uppercase"
+                    style={{ color: activeTheme.accent }}
+                  >
+                    <Play className="h-3 w-3" /> Watch
+                  </span>
+                </div>
               </div>
-            </article>
-          ))}
+              </article>
+            ))}
         </div>
+        )}
       </section>
 
-      {/* BEFORE / AFTER COLOR GRADE DRAG SLIDER */}
-      <section id="capabilities" className="space-y-12">
+      {/* 03 / DAVINCI RESOLVE SPLIT-MONITOR COLOR SUITE & POST PIPELINE */}
+      <section id="capabilities" className="space-y-10">
         <Reveal>
-          <div className="surface-card p-6 sm:p-8">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="console-hairline border p-5 sm:p-8">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p
-                  className="font-mono text-[11px] uppercase tracking-[0.2em]"
+                  className="font-mono text-[11px] uppercase tracking-[0.22em]"
                   style={{ color: activeTheme.accent }}
                 >
-                  02 / DaVinci Resolve Color Suite
+                  03 / DaVinci Resolve Color Suite
                 </p>
-                <h2 className="mt-1 text-xl font-semibold sm:text-2xl">
-                  Before / After Color Grade Comparison
+                <h2 className="console-section-title mt-1 font-semibold">
+                  Before / After Color Grade Monitor
                 </h2>
               </div>
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-zinc-400">
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                Drag ({gradeSplit}%)
+              <span className="theme-well inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs">
+                <SlidersHorizontal className="h-3.5 w-3.5" style={{ color: activeTheme.accent }} />
+                Wipe ({gradeSplit}%)
               </span>
             </div>
 
-            <div className="relative h-60 w-full overflow-hidden rounded-xl border border-white/10 sm:h-80">
+            <div className="console-dark-surface relative h-64 w-full overflow-hidden rounded-xl border border-white/15 bg-[#08080b] sm:h-80 lg:h-96">
+              {/* GRADED SIDE (Right / Base) */}
               <div
-                className="absolute inset-0 flex items-end justify-end p-4"
+                className="absolute inset-0"
                 style={{
                   background:
-                    'linear-gradient(135deg, #1a120b 0%, #78350f 45%, #0f172a 100%)',
+                    'radial-gradient(circle at 68% 35%, #f59e0b55, transparent 48%), linear-gradient(155deg, #0d1322 0%, #3b1f14 48%, #9a4a1a 78%, #1c1008 100%)',
                 }}
               >
-                <span className="rounded bg-black/75 px-2.5 py-1 font-mono text-[10px] uppercase text-amber-300">
-                  KODAK 2383 GRADED
+                <svg
+                  viewBox="0 0 800 360"
+                  preserveAspectRatio="none"
+                  className="h-full w-full opacity-75"
+                >
+                  <circle cx="560" cy="115" r="46" fill="#fbbf24" opacity="0.72" />
+                  <path
+                    d="M0 280 Q 160 210 340 250 T 640 220 L 800 245 L 800 360 L 0 360 Z"
+                    fill="#160c07"
+                  />
+                  <path
+                    d="M0 315 Q 240 265 480 300 T 800 285 L 800 360 L 0 360 Z"
+                    fill="#090707"
+                  />
+                </svg>
+                <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                  <span className="rounded bg-black/80 px-2.5 py-1 font-mono text-[10px] uppercase text-amber-300">
+                    KODAK 2383 GRADED
+                  </span>
+                </div>
+              </div>
+
+              {/* RAW LOG SIDE (Left / Clipped) */}
+              <div
+                className="absolute inset-y-0 left-0 overflow-hidden border-r-2 border-white"
+                style={{ width: `${gradeSplit}%` }}
+              >
+                <div
+                  className="relative h-full w-full"
+                  style={{
+                    width: '100vw',
+                    maxWidth: 'none',
+                    background:
+                      'radial-gradient(circle at 68% 35%, #9ca3af33, transparent 48%), linear-gradient(155deg, #3f3f46 0%, #52525b 52%, #3f3f46 100%)',
+                  }}
+                >
+                  <svg
+                    viewBox="0 0 800 360"
+                    preserveAspectRatio="none"
+                    className="h-full w-full opacity-55"
+                  >
+                    <circle cx="560" cy="115" r="46" fill="#d4d4d8" opacity="0.45" />
+                    <path
+                      d="M0 280 Q 160 210 340 250 T 640 220 L 800 245 L 800 360 L 0 360 Z"
+                      fill="#3f3f46"
+                    />
+                    <path
+                      d="M0 315 Q 240 265 480 300 T 800 285 L 800 360 L 0 360 Z"
+                      fill="#27272a"
+                    />
+                  </svg>
+                </div>
+                <span className="absolute bottom-3 left-3 whitespace-nowrap rounded bg-black/80 px-2.5 py-1 font-mono text-[10px] uppercase text-zinc-200">
+                  RAW S-LOG3 / FLAT
                 </span>
               </div>
 
-              <div
-                className="absolute inset-y-0 left-0 flex items-end justify-start overflow-hidden border-r-2 border-white p-4"
-                style={{
-                  width: `${gradeSplit}%`,
-                  background:
-                    'linear-gradient(135deg, #3f3f46 0%, #52525b 50%, #27272a 100%)',
-                }}
-              >
-                <span className="whitespace-nowrap rounded bg-black/75 px-2.5 py-1 font-mono text-[10px] uppercase text-zinc-300">
-                  RAW S-LOG3 / FLAT
+              {/* Live RGB / Luma Scope Readout */}
+              <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-lg border border-white/15 bg-black/75 px-3 py-1.5 backdrop-blur-md">
+                <svg viewBox="0 0 84 24" className="h-4 w-16">
+                  <path
+                    d={`M2 20 Q 22 ${20 - gradeSplit * 0.14}, 42 ${16 - gradeSplit * 0.08} T 82 ${18 - gradeSplit * 0.12}`}
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth="1.8"
+                  />
+                  <path
+                    d={`M2 21 Q 24 ${19 - gradeSplit * 0.08}, 48 ${17 - gradeSplit * 0.06} T 82 15`}
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeWidth="1.4"
+                    opacity="0.7"
+                  />
+                </svg>
+                <span className="font-mono text-[9px] uppercase tracking-wider text-zinc-300">
+                  LUT SCOPE
                 </span>
+              </div>
+
+              {/* Drag Handle Indicator */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/70 bg-black/85 px-2 py-1 font-mono text-[10px] text-white shadow-lg"
+                style={{ left: `${gradeSplit}%` }}
+              >
+                ↔
               </div>
 
               <input
@@ -414,22 +637,43 @@ export function VideoCinematicWorld({
                 value={gradeSplit}
                 onChange={(e) => setGradeSplit(Number(e.target.value))}
                 aria-label="Color grade comparison slider"
-                className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+                className="console-focus-ring absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
               />
             </div>
           </div>
         </Reveal>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          {tabContent.capabilities.map((cap) => (
+        {/* Restored Video Post-Production Capabilities & Tools */}
+        <div className={`grid gap-4 ${capColsClass}`}>
+          {tabContent.capabilities.map((cap, idx) => (
             <Reveal key={cap.title}>
-              <div className="surface-card h-full p-6">
-                <h3 className="text-base font-semibold">{cap.title}</h3>
+              <div className="surface-card h-full p-5 sm:p-6">
+                <span
+                  className="font-mono text-[10px] uppercase tracking-widest"
+                  style={{ color: activeTheme.accent }}
+                >
+                  BAY 0{idx + 1}
+                </span>
+                <h3 className="mt-2 text-base font-semibold">{cap.title}</h3>
                 <p className="mt-2 text-xs leading-relaxed text-zinc-400 sm:text-sm">
                   {cap.detail}
                 </p>
               </div>
             </Reveal>
+          ))}
+        </div>
+
+        <div className="console-hairline flex flex-wrap items-center gap-2 border-t pt-6">
+          <span className="mr-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+            Edit &amp; Grade Pipeline:
+          </span>
+          {tabContent.tools.map((tool) => (
+            <span
+              key={tool}
+              className="theme-well rounded-full px-3.5 py-1.5 font-mono text-[11px] text-zinc-300"
+            >
+              {tool}
+            </span>
           ))}
         </div>
       </section>

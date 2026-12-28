@@ -15,6 +15,8 @@ interface AfterimageSceneProps {
   headline: string;
   featuredProject: Project | null;
   onSelectProject: (project: Project) => void;
+  accent?: string;
+  stageFooter?: React.ReactNode;
 }
 
 export function AfterimageScene({
@@ -26,6 +28,8 @@ export function AfterimageScene({
   headline,
   featuredProject,
   onSelectProject,
+  accent = '#a8d8ff',
+  stageFooter,
 }: AfterimageSceneProps) {
   const [morphed, setMorphed] = useState(false);
 
@@ -165,35 +169,53 @@ export function AfterimageScene({
   );
 
   return (
-    <div className="webgl-stage-dark relative h-[78vh] min-h-[580px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#040407]">
-      <SceneHost
-        setup={setup}
-        renderQuality={themeConfig.renderQuality}
-        performanceMode={performanceMode}
-        mobileQualityMode={mobileQualityMode}
-        reducedMotion={reducedMotion}
-        fallback={
-          <div className="flex h-full items-center justify-center p-10 text-sm text-zinc-400">
-            Afterimage optical lens fallback active.
-          </div>
-        }
-        dataCursor={morphed ? 'RESET' : 'MORPH'}
-        className="absolute inset-0 h-full w-full"
+    <div className="webgl-stage-dark console-hairline relative flex w-full flex-col overflow-hidden border bg-[#040407] md:min-h-[clamp(540px,72svh,800px)] md:justify-between">
+      <div className="relative h-[36svh] min-h-[220px] max-h-[300px] w-full shrink-0 md:absolute md:inset-0 md:h-full md:max-h-none">
+        <SceneHost
+          setup={setup}
+          renderQuality={themeConfig.renderQuality}
+          performanceMode={performanceMode}
+          mobileQualityMode={mobileQualityMode}
+          reducedMotion={reducedMotion}
+          fallback={
+            <div className="flex h-full items-center justify-center p-8 text-sm text-zinc-400">
+              Afterimage optical lens fallback active.
+            </div>
+          }
+          dataCursor={morphed ? 'RESET' : 'MORPH'}
+          className="h-full w-full"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#040407] to-transparent md:hidden"
+        />
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 hidden md:block"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(4,4,7,0.92) 0%, rgba(4,4,7,0.72) 42%, rgba(4,4,7,0.12) 76%, transparent 100%)',
+        }}
       />
 
-      <div className="pointer-events-none relative z-10 flex h-full flex-col justify-between p-6 sm:p-12">
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-[10px] uppercase tracking-[0.26em] text-zinc-300">
+      <div className="pointer-events-none relative z-10 flex flex-1 flex-col justify-between gap-6 p-4 sm:p-8 lg:p-12">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-zinc-300">
             {displayName} · AFTERIMAGE
           </span>
-          <span className="rounded-full border border-white/10 bg-black/60 px-3 py-1 font-mono text-[10px] text-zinc-400">
+          <span
+            className="rounded-full border border-white/15 bg-black/70 px-3 py-1 font-mono text-[10px] text-zinc-300"
+            style={{ borderColor: `${accent}44` }}
+          >
             {morphed ? 'ARCHITECTURAL FRAME' : 'LIVING LENS · CLICK TO MORPH'}
           </span>
         </div>
 
-        <div className="max-w-lg space-y-4">
+        <div className="my-auto max-w-xl space-y-4">
           <h1
-            className="text-4xl font-bold uppercase leading-[0.95] tracking-tight text-white sm:text-6xl"
+            className="console-display font-bold uppercase text-white"
             style={{ fontFamily: 'var(--font-oswald), var(--font-syne), sans-serif' }}
           >
             {headline}
@@ -203,13 +225,16 @@ export function AfterimageScene({
               type="button"
               onClick={() => onSelectProject(featuredProject)}
               data-cursor="PLAY"
-              className="pointer-events-auto rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-black hover:bg-zinc-200"
+              style={{ backgroundColor: accent }}
+              className="pointer-events-auto console-focus-ring min-h-[42px] rounded-full px-5 py-2.5 text-xs font-semibold text-black hover:opacity-90"
             >
               ▶ Preview Featured: {featuredProject.title}
             </button>
           )}
         </div>
       </div>
+
+      {stageFooter && <div className="relative z-20">{stageFooter}</div>}
     </div>
   );
 }

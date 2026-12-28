@@ -15,6 +15,8 @@ interface ParticleCinemaSceneProps {
   headline: string;
   bio: string;
   onExploreClick: () => void;
+  accent?: string;
+  stageFooter?: React.ReactNode;
 }
 
 /**
@@ -140,6 +142,8 @@ export function ParticleCinemaScene({
   headline,
   bio,
   onExploreClick,
+  accent = '#a8d8ff',
+  stageFooter,
 }: ParticleCinemaSceneProps) {
   const [phaseLabel, setPhaseLabel] = useState<'SCULPTED' | 'DISINTEGRATING' | 'RECONSTRUCTING'>('SCULPTED');
 
@@ -163,6 +167,8 @@ export function ParticleCinemaScene({
       const uniforms = {
         uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
         uPulse: { value: 0 },
+        uSizeScale: { value: isMobile ? 0.62 : 1.0 },
+        uAlphaScale: { value: isMobile ? 0.56 : 0.86 },
       };
 
       const material = new THREE.ShaderMaterial({
@@ -176,11 +182,12 @@ export function ParticleCinemaScene({
           varying vec3 vColor;
           varying float vDepth;
           uniform float uPixelRatio;
+          uniform float uSizeScale;
           void main() {
             vColor = aColor;
             vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
             vDepth = clamp((-mvPosition.z - 2.0) / 5.0, 0.0, 1.0);
-            gl_PointSize = aSize * uPixelRatio * (16.0 / max(-mvPosition.z, 1.0));
+            gl_PointSize = aSize * uSizeScale * uPixelRatio * (15.0 / max(-mvPosition.z, 1.0));
             gl_Position = projectionMatrix * mvPosition;
           }
         `,
@@ -188,11 +195,12 @@ export function ParticleCinemaScene({
           varying vec3 vColor;
           varying float vDepth;
           uniform float uPulse;
+          uniform float uAlphaScale;
           void main() {
             float d = length(gl_PointCoord - vec2(0.5));
             if (d > 0.5) discard;
-            float alpha = exp(-d * d * 14.0) * (0.92 - vDepth * 0.45);
-            vec3 col = vColor * (1.0 + uPulse * 0.65);
+            float alpha = exp(-d * d * 14.0) * (uAlphaScale - vDepth * 0.38);
+            vec3 col = vColor * (1.0 + uPulse * 0.55);
             gl_FragColor = vec4(col, alpha);
           }
         `,
@@ -238,6 +246,13 @@ export function ParticleCinemaScene({
       };
 
       return {
+        onResize: (w) => {
+          const narrow = w < 768;
+          points.position.x = narrow ? 0 : 0.95;
+          camera.position.z = narrow ? 6.1 : 4.6;
+          uniforms.uSizeScale.value = narrow ? 0.62 : 1.0;
+          uniforms.uAlphaScale.value = narrow ? 0.56 : 0.86;
+        },
         onPointerMove: (nx, ny) => {
           pointerNX = nx;
           pointerNY = ny;
@@ -374,55 +389,76 @@ export function ParticleCinemaScene({
   );
 
   return (
-    <div className="webgl-stage-dark relative h-[78vh] min-h-[580px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#040406]">
-      <SceneHost
-        setup={setup}
-        renderQuality={themeConfig.renderQuality}
-        performanceMode={performanceMode}
-        mobileQualityMode={mobileQualityMode}
-        reducedMotion={reducedMotion}
-        fallback={fallback}
-        dataCursor={phaseLabel === 'SCULPTED' ? 'SCATTER' : 'WAIT'}
-        className="absolute inset-0 h-full w-full"
+    <div className="webgl-stage-dark console-hairline relative flex w-full flex-col overflow-hidden border bg-[#040406] md:min-h-[clamp(540px,72svh,800px)] md:justify-between">
+      <div className="relative h-[36svh] min-h-[220px] max-h-[300px] w-full shrink-0 md:absolute md:inset-0 md:h-full md:max-h-none">
+        <SceneHost
+          setup={setup}
+          renderQuality={themeConfig.renderQuality}
+          performanceMode={performanceMode}
+          mobileQualityMode={mobileQualityMode}
+          reducedMotion={reducedMotion}
+          fallback={fallback}
+          dataCursor={phaseLabel === 'SCULPTED' ? 'SCATTER' : 'WAIT'}
+          className="h-full w-full"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#040406] to-transparent md:hidden"
+        />
+      </div>
+
+      {/* Directional darkroom scrim on >=768px so particle silhouette never collides with typography */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 hidden md:block"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(4,4,6,0.93) 0%, rgba(4,4,6,0.74) 44%, rgba(4,4,6,0.12) 76%, transparent 100%)',
+        }}
       />
 
-      {/* Editorial Vignette & Identity Overlay */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_50%,transparent_20%,rgba(4,4,6,0.88)_85%)]" />
-
-      <div className="pointer-events-none relative z-10 flex h-full flex-col justify-between p-6 sm:p-12">
-        <div className="flex items-center justify-between gap-4">
-          <span className="font-mono text-[10px] uppercase tracking-[0.28em] text-amber-200/80">
-            {displayName} · CREATIVE DEVELOPER / VIDEO EDITOR
+      <div className="pointer-events-none relative z-10 flex flex-1 flex-col justify-between gap-6 p-4 sm:p-8 lg:p-12">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-amber-200/85">
+            {displayName} · FILM EDITOR &amp; COLORIST
           </span>
-          <span className="rounded-full border border-white/10 bg-black/60 px-3 py-1 font-mono text-[10px] tracking-widest text-zinc-400">
+          <span
+            className="rounded-full border border-white/15 bg-black/70 px-3 py-1 font-mono text-[10px] tracking-widest text-zinc-300"
+            style={{ borderColor: `${accent}44` }}
+          >
             {phaseLabel}
           </span>
         </div>
 
-        <div className="max-w-xl space-y-5">
+        <div className="my-auto max-w-xl space-y-4">
           <h1
-            className="text-4xl font-bold uppercase leading-[0.94] tracking-tight text-white sm:text-6xl"
+            className="console-display font-bold uppercase text-white"
             style={{ fontFamily: 'var(--font-oswald), var(--font-syne), sans-serif' }}
           >
             {headline}
           </h1>
-          <p className="text-xs leading-relaxed text-zinc-300/90 sm:text-sm">{bio}</p>
+          <p className="max-w-[54ch] text-xs leading-relaxed text-zinc-300/90 sm:text-sm lg:text-base">
+            {bio}
+          </p>
 
           <div className="pointer-events-auto flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
               onClick={onExploreClick}
               data-cursor="PLAY"
-              className="tactile-btn rounded-full bg-[#e6d6b8] px-5 py-2.5 text-xs font-semibold text-black hover:bg-[#f2e6cf]"
+              style={{ backgroundColor: accent }}
+              className="tactile-btn console-focus-ring min-h-[42px] rounded-full px-5 py-2.5 text-xs font-semibold text-black hover:opacity-90"
             >
-              Explore Selected Films
+              Explore Selected Cuts
             </button>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              Move cursor to disturb · Click sculpture to disintegrate
+            <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+              Touch or move to disturb · Click sculpture to scatter
             </span>
           </div>
         </div>
       </div>
+
+      {stageFooter && <div className="relative z-20">{stageFooter}</div>}
     </div>
   );
 }
